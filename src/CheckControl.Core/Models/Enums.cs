@@ -65,3 +65,28 @@ public enum RowStatus
     /// <summary>Строка отклонена с ошибкой.</summary>
     Error
 }
+
+/// <summary>
+/// Причина проблемы, выявленной при обработке строки.
+/// Позволяет отделить некорректные данные от дублей и замечаний.
+/// </summary>
+public enum RowIssueType
+{
+    /// <summary>Проблема не выявлена.</summary>
+    None,
+
+    /// <summary>Строка некорректна: нет обязательных полей или неверные значения.</summary>
+    InvalidRow,
+
+    /// <summary>Чек принят, но есть замечания к реквизитам.</summary>
+    ValidationWarning,
+
+    /// <summary>Такой чек уже встречался в этом же файле.</summary>
+    DuplicateInFile,
+
+    /// <summary>Такой чек уже импортирован ранее (в другом пакете).</summary>
+    DuplicateImported,
+
+    /// <summary>Файл не удалось разобрать.</summary>
+    FileParseError
+}

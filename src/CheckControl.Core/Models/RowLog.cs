@@ -21,6 +21,9 @@ public class RowLog
     /// <summary>Результат обработки строки.</summary>
     public RowStatus Status { get; set; }
 
+    /// <summary>Причина проблемы: некорректные данные, дубль в файле или в БД, замечания.</summary>
+    public RowIssueType IssueType { get; set; }
+
     /// <summary>Пояснение результата (замечания, причина ошибки, признак повтора).</summary>
     public string Message { get; set; } = string.Empty;
 
@@ -32,6 +35,15 @@ public class RowLog
 
     [NotMapped]
     public string StatusText => DisplayText.RowStatusText(Status);
+
+    [NotMapped]
+    public string IssueText => DisplayText.RowIssue(IssueType);
+
+    [NotMapped]
+    public bool IsDuplicate => IssueType is RowIssueType.DuplicateInFile or RowIssueType.DuplicateImported;
+
+    [NotMapped]
+    public bool IsProblem => Status != RowStatus.Success;
 
     [NotMapped]
     public string PackageName => ImportPackage?.FileName ?? "—";

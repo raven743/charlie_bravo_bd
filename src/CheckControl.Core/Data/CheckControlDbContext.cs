@@ -115,6 +115,7 @@ public class CheckControlDbContext : DbContext
             e.HasKey(x => x.Id);
 
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.IssueType).HasConversion<string>().HasMaxLength(24);
             e.Property(x => x.Message).HasMaxLength(1000);
             e.Property(x => x.CheckUid).HasMaxLength(64);
             e.Property(x => x.SourceFile).IsRequired().HasMaxLength(260);
@@ -127,6 +128,7 @@ public class CheckControlDbContext : DbContext
 
             e.HasIndex(x => x.ImportPackageId).HasDatabaseName("IX_RowLogs_ImportPackageId");
             e.HasIndex(x => x.Status).HasDatabaseName("IX_RowLogs_Status");
+            e.HasIndex(x => x.IssueType).HasDatabaseName("IX_RowLogs_IssueType");
         });
     }
 }
