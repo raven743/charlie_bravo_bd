@@ -132,24 +132,48 @@ public static class ReceiptMapper
             }
         }
 
+        if (lookup.Count == 0)
+        {
+            error = "строка не содержит распознаваемых реквизитов чека";
+            return null;
+        }
+
         var fdText = OnlyDigits(Get(lookup, "FiscalDocumentNumber"));
+        if (fdText.Length == 0)
+        {
+            error = "не указан номер фискального документа (ФД) — обязательное поле";
+            return null;
+        }
+
         if (!long.TryParse(fdText, out var fiscalDocumentNumber) || fiscalDocumentNumber <= 0)
         {
-            error = "не указан или некорректен номер фискального документа (ФД)";
+            error = "некорректный номер фискального документа (ФД) — требуется целое число больше нуля";
             return null;
         }
 
         var dateText = Get(lookup, "SettlementDate");
+        if (string.IsNullOrWhiteSpace(dateText))
+        {
+            error = "не указана дата расчёта — обязательное поле";
+            return null;
+        }
+
         if (!TryParseDate(dateText, out var settlementDate))
         {
-            error = $"не удалось прочитать дату расчёта «{dateText}»";
+            error = $"некорректная дата расчёта «{dateText}»";
             return null;
         }
 
         var totalText = Get(lookup, "TotalSum");
+        if (string.IsNullOrWhiteSpace(totalText))
+        {
+            error = "не указана сумма чека — обязательное поле";
+            return null;
+        }
+
         if (!TryParseMoney(totalText, out var total))
         {
-            error = $"не удалось прочитать сумму чека «{totalText}»";
+            error = $"некорректная сумма чека «{totalText}»";
             return null;
         }
 
@@ -205,9 +229,18 @@ public static class ReceiptMapper
         var electronic = ParseOptionalMoney(lookup, "ElectronicSum", "безналичных", warnings);
         var vat = ParseOptionalMoney(lookup, "VatSum", "НДС", warnings);
 
-        if (cash > 0 && electronic > 0 && Math.Abs(cash + electronic - total) > 0.01m)
+        if (cash == 0 && electronic == 0)
+        {
+            warnings.Add("не указаны суммы оплаты: наличные и безналичные равны нулю");
+        }
+        else if (Math.Abs(cash + electronic - total) > 0.01m)
         {
             warnings.Add($"наличные и безналичные ({cash + electronic:N2}) не совпадают с итогом ({total:N2})");
+        }
+
+        if (vat > total)
+        {
+            warnings.Add($"НДС ({vat:N2}) больше суммы чека ({total:N2})");
         }
 
         var now = DateTime.Now;
@@ -355,10 +388,15 @@ public static class ReceiptMapper
 
         if (TryParseMoney(text, out var value))
         {
+            if (value < 0)
+            {
+                warnings.Add($"сумма {title} отрицательная «{text}»");
+            }
+
             return value;
         }
 
-        warnings.Add($"не удалось прочитать сумму {title} «{text}»");
+        warnings.Add($"некорректная сумма {title} «{text}»");
         return 0m;
     }
 

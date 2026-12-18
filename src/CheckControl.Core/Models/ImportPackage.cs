@@ -111,4 +111,14 @@ public class ImportPackage
 
     [NotMapped]
     public bool HasErrors => RejectedRecords > 0 || Status == PackageStatus.Failed;
+
+    /// <summary>Всего проблемных строк: ошибки, замечания и дубли.</summary>
+    [NotMapped]
+    public int ProblemRecords => ErrorRecords + WarningRecords + DuplicateRecords;
+
+    [NotMapped]
+    public bool HasIssues => ProblemRecords > 0 || Status == PackageStatus.Failed;
+
+    [NotMapped]
+    public string ProblemText => ProblemRecords == 0 ? "—" : ProblemRecords.ToString();
 }

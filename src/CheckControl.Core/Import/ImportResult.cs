@@ -21,6 +21,12 @@ public sealed class ImportResult
 
     public int RejectedRecords { get; init; }
 
+    /// <summary>Строк, принятых с замечаниями.</summary>
+    public int WarningRecords { get; init; }
+
+    /// <summary>Повторных чеков, пропущенных при импорте.</summary>
+    public int DuplicateRecords { get; init; }
+
     public PackageStatus Status { get; init; }
 
     public string Message { get; init; } = string.Empty;
@@ -45,6 +51,8 @@ public sealed class ImportResult
         TotalRecords = existing.TotalRecords,
         ImportedRecords = existing.ImportedRecords,
         RejectedRecords = existing.RejectedRecords,
+        WarningRecords = existing.WarningRecords,
+        DuplicateRecords = existing.DuplicateRecords,
         Status = existing.Status,
         Message = $"Файл уже импортирован ранее: пакет №{existing.Id} «{existing.FileName}» " +
                   $"от {existing.ImportedAt:dd.MM.yyyy HH:mm}. Удалите пакет, чтобы загрузить файл повторно."
