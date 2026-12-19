@@ -1,12 +1,94 @@
 ﻿<Window x:Class="charlie_bravo_bd.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:charlie_bravo_bd"
-        mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
-    <Grid>
-        
+        Title="CheckControl — charlie_bravo_bd (импорт XLSX/XML)"
+        Height="760" Width="1280" WindowStartupLocation="CenterScreen">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Панель действий -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
+            <Button x:Name="BtnImport" Content="Выбрать файлы XLSX/XML…" Padding="14,7" Margin="0,0,10,0"
+                    FontWeight="SemiBold" Click="BtnImport_Click"/>
+            <Button x:Name="BtnDemo" Content="Демо-данные" Padding="14,7" Margin="0,0,10,0" Click="BtnDemo_Click"/>
+            <Button x:Name="BtnRefresh" Content="Обновить" Padding="14,7" Margin="0,0,10,0" Click="BtnRefresh_Click"/>
+            <TextBlock x:Name="TxtDbPath" VerticalAlignment="Center" FontSize="11" Foreground="#656D76"/>
+        </StackPanel>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="390"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Пакеты импорта (источники) -->
+            <GroupBox Grid.Column="0" Header="Пакеты импорта (источники)" Padding="8" Margin="0,0,10,0">
+                <DataGrid x:Name="GridPackages" AutoGenerateColumns="False" IsReadOnly="True"
+                          CanUserAddRows="False" AlternatingRowBackground="#FAFAFA"
+                          SelectionChanged="GridPackages_SelectionChanged">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Файл" Binding="{Binding FileName}" Width="*"/>
+                        <DataGridTextColumn Header="Формат" Binding="{Binding FormatText}" Width="60"/>
+                        <DataGridTextColumn Header="Импорт" Binding="{Binding ImportedAtText}" Width="110"/>
+                        <DataGridTextColumn Header="Строк" Binding="{Binding TotalRecords}" Width="55"/>
+                        <DataGridTextColumn Header="Ошиб." Binding="{Binding ErrorRecords}" Width="52"/>
+                        <DataGridTextColumn Header="Дубл." Binding="{Binding DuplicateRecords}" Width="52"/>
+                        <DataGridTextColumn Header="Статус" Binding="{Binding StatusText}" Width="130"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </GroupBox>
+
+            <TabControl Grid.Column="1">
+                <!-- Чеки -->
+                <TabItem Header="Чеки">
+                    <DataGrid x:Name="GridChecks" AutoGenerateColumns="False" IsReadOnly="True"
+                              CanUserAddRows="False" AlternatingRowBackground="#FAFAFA">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Уникальный ID" Binding="{Binding ShortUid}" Width="110"/>
+                            <DataGridTextColumn Header="ФД" Binding="{Binding FiscalDocumentNumber}" Width="80"/>
+                            <DataGridTextColumn Header="Дата и время" Binding="{Binding SettlementDateText}" Width="120"/>
+                            <DataGridTextColumn Header="Сумма" Binding="{Binding TotalSum, StringFormat=N2}" Width="90"/>
+                            <DataGridTextColumn Header="Наличные" Binding="{Binding CashSum, StringFormat=N2}" Width="85"/>
+                            <DataGridTextColumn Header="Безнал" Binding="{Binding ElectronicSum, StringFormat=N2}" Width="85"/>
+                            <DataGridTextColumn Header="СНО" Binding="{Binding TaxationSystem}" Width="110"/>
+                            <DataGridTextColumn Header="НДС" Binding="{Binding VatSum, StringFormat=N2}" Width="80"/>
+                            <DataGridTextColumn Header="Операция" Binding="{Binding OperationText}" Width="110"/>
+                            <DataGridTextColumn Header="Результат" Binding="{Binding ValidationText}" Width="120"/>
+                            <DataGridTextColumn Header="Замечания" Binding="{Binding ValidationMessage}" Width="*"/>
+                            <DataGridTextColumn Header="Пакет" Binding="{Binding PackageName}" Width="150"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </TabItem>
+
+                <!-- Журнал результатов обработки строк -->
+                <TabItem Header="Лог обработки строк">
+                    <DataGrid x:Name="GridLogs" AutoGenerateColumns="False" IsReadOnly="True"
+                              CanUserAddRows="False" AlternatingRowBackground="#FAFAFA">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Пакет" Binding="{Binding PackageName}" Width="180"/>
+                            <DataGridTextColumn Header="Строка" Binding="{Binding SourceLine}" Width="65"/>
+                            <DataGridTextColumn Header="Результат" Binding="{Binding StatusText}" Width="130"/>
+                            <DataGridTextColumn Header="Сообщение" Binding="{Binding Message}" Width="*"/>
+                            <DataGridTextColumn Header="ID чека" Binding="{Binding ShortUid}" Width="120"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </TabItem>
+            </TabControl>
+        </Grid>
+
+        <!-- Статус и дисклеймер -->
+        <Border Grid.Row="2" Background="#F4F6F8" BorderBrush="#D0D7DE" BorderThickness="1"
+                CornerRadius="4" Padding="10" Margin="0,10,0,0">
+            <StackPanel>
+                <TextBlock x:Name="TxtStatus" Text="Готово. Нажмите «Выбрать файлы XLSX/XML…» и укажите один или несколько файлов."
+                           TextWrapping="Wrap" Foreground="#1F2328"/>
+                <TextBlock Margin="0,4,0,0" FontSize="11" Foreground="#656D76" TextWrapping="Wrap"
+                           Text="CheckControl — локальное приложение анализа кассовых чеков. База данных хранится на компьютере пользователя. Расчёты не являются способом обхода контроля ФНС и не гарантируют отсутствие налоговых рисков."/>
+            </StackPanel>
+        </Border>
     </Grid>
 </Window>
