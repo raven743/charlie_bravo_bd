@@ -109,39 +109,3 @@ CREATE TABLE source_requisites (
 
 CREATE INDEX ix_source_requisites_receipt_id ON source_requisites (receipt_id);
 CREATE INDEX ix_source_requisites_raw_field_name ON source_requisites (raw_field_name);
-
--- Проверки СНО и НДС (ER: TAX_CHECKS, модуль Golf)
-CREATE TABLE tax_checks (
-    id                INTEGER PRIMARY KEY AUTOINCREMENT,
-    receipt_id        INTEGER NOT NULL REFERENCES receipts (id) ON DELETE CASCADE,
-    expected_sno      TEXT    NULL,
-    actual_sno        TEXT    NULL,
-    calculated_vat    TEXT    NULL,
-    is_compliant      INTEGER NOT NULL DEFAULT 0,
-    violation_details TEXT    NULL,
-    checked_at        TEXT    NOT NULL
-);
-
-CREATE INDEX ix_tax_checks_receipt_id ON tax_checks (receipt_id);
-
--- Сохранённые аналитические отчёты (ER: ANALYTICS_REPORTS)
-CREATE TABLE analytics_reports (
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    report_name   TEXT    NOT NULL,
-    period_from   TEXT    NOT NULL,
-    period_to     TEXT    NOT NULL,
-    total_revenue TEXT    NOT NULL,
-    total_vat     TEXT    NOT NULL,
-    created_at    TEXT    NOT NULL
-);
-
-CREATE INDEX ix_analytics_reports_created_at ON analytics_reports (created_at);
-
--- Связь отчётов и чеков (ER: REPORT_RECEIPTS)
-CREATE TABLE report_receipts (
-    report_id   INTEGER NOT NULL REFERENCES analytics_reports (id) ON DELETE CASCADE,
-    receipt_id  INTEGER NOT NULL REFERENCES receipts (id) ON DELETE CASCADE,
-    PRIMARY KEY (report_id, receipt_id)
-);
-
-CREATE INDEX ix_report_receipts_receipt_id ON report_receipts (receipt_id);

@@ -5,10 +5,10 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace CheckControl.Core.Data;
 
 /// <summary>
-/// Контекст EF Core. Схема соответствует единой ER-диаграмме v2:
+/// Контекст EF Core. Схема соответствует части ER-диаграммы v2, закреплённой за Bravo:
 /// import_packages → import_logs → row_logs,
-/// import_packages → receipts → source_requisites,
-/// receipts → tax_checks, analytics_reports ↔ receipts (report_receipts).
+/// import_packages → receipts → source_requisites.
+/// Таблицы других модулей (tax_checks, analytics_reports, report_receipts) здесь не ведутся.
 /// </summary>
 public class CheckControlDbContext : DbContext
 {
@@ -69,15 +69,6 @@ public class CheckControlDbContext : DbContext
 
     /// <summary>Исходные реквизиты чеков (ER: source_requisites).</summary>
     public DbSet<SourceRequisite> SourceRequisites => Set<SourceRequisite>();
-
-    /// <summary>Проверки СНО и НДС (ER: tax_checks).</summary>
-    public DbSet<TaxCheck> TaxChecks => Set<TaxCheck>();
-
-    /// <summary>Сохранённые аналитические отчёты (ER: analytics_reports).</summary>
-    public DbSet<AnalyticsReport> AnalyticsReports => Set<AnalyticsReport>();
-
-    /// <summary>Связь отчётов и чеков (ER: report_receipts).</summary>
-    public DbSet<ReportReceipt> ReportReceipts => Set<ReportReceipt>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -234,68 +225,6 @@ public class CheckControlDbContext : DbContext
 
             e.HasIndex(x => x.ReceiptId).HasDatabaseName("ix_source_requisites_receipt_id");
             e.HasIndex(x => x.FieldName).HasDatabaseName("ix_source_requisites_raw_field_name");
-        });
-
-        modelBuilder.Entity<TaxCheck>(e =>
-        {
-            e.ToTable("tax_checks");
-            e.HasKey(x => x.Id);
-
-            e.Property(x => x.Id).HasColumnName("id");
-            e.Property(x => x.ReceiptId).HasColumnName("receipt_id");
-            e.Property(x => x.ExpectedSno).HasColumnName("expected_sno").HasMaxLength(100);
-            e.Property(x => x.ActualSno).HasColumnName("actual_sno").HasMaxLength(100);
-            e.Property(x => x.CalculatedVat).HasColumnName("calculated_vat").HasPrecision(18, 2);
-            e.Property(x => x.IsCompliant).HasColumnName("is_compliant");
-            e.Property(x => x.ViolationDetails).HasColumnName("violation_details").HasMaxLength(2000);
-            e.Property(x => x.CheckedAt).HasColumnName("checked_at");
-
-            e.HasOne(x => x.Receipt)
-                .WithMany(r => r.TaxChecks)
-                .HasForeignKey(x => x.ReceiptId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("fk_tax_checks_receipts");
-
-            e.HasIndex(x => x.ReceiptId).HasDatabaseName("ix_tax_checks_receipt_id");
-        });
-
-        modelBuilder.Entity<AnalyticsReport>(e =>
-        {
-            e.ToTable("analytics_reports");
-            e.HasKey(x => x.Id);
-
-            e.Property(x => x.Id).HasColumnName("id");
-            e.Property(x => x.ReportName).HasColumnName("report_name").IsRequired().HasMaxLength(200);
-            e.Property(x => x.PeriodFrom).HasColumnName("period_from");
-            e.Property(x => x.PeriodTo).HasColumnName("period_to");
-            e.Property(x => x.TotalRevenue).HasColumnName("total_revenue").HasPrecision(18, 2);
-            e.Property(x => x.TotalVat).HasColumnName("total_vat").HasPrecision(18, 2);
-            e.Property(x => x.CreatedAt).HasColumnName("created_at");
-
-            e.HasIndex(x => x.CreatedAt).HasDatabaseName("ix_analytics_reports_created_at");
-        });
-
-        modelBuilder.Entity<ReportReceipt>(e =>
-        {
-            e.ToTable("report_receipts");
-            e.HasKey(x => new { x.ReportId, x.ReceiptId });
-
-            e.Property(x => x.ReportId).HasColumnName("report_id");
-            e.Property(x => x.ReceiptId).HasColumnName("receipt_id");
-
-            e.HasOne(x => x.Report)
-                .WithMany(r => r.ReportReceipts)
-                .HasForeignKey(x => x.ReportId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("fk_report_receipts_analytics_reports");
-
-            e.HasOne(x => x.Receipt)
-                .WithMany(r => r.ReportReceipts)
-                .HasForeignKey(x => x.ReceiptId)
-                .OnDelete(DeleteBehavior.Cascade)
-                .HasConstraintName("fk_report_receipts_receipts");
-
-            e.HasIndex(x => x.ReceiptId).HasDatabaseName("ix_report_receipts_receipt_id");
         });
     }
 }

@@ -75,12 +75,6 @@ public class Receipt
     /// <summary>Исходные реквизиты записи (как они были в файле).</summary>
     public List<SourceRequisite> Requisites { get; set; } = new();
 
-    /// <summary>Проверки чека по СНО и НДС (ER: TAX_CHECKS).</summary>
-    public List<TaxCheck> TaxChecks { get; set; } = new();
-
-    /// <summary>Аналитические отчёты, в которые включён чек (ER: REPORT_RECEIPTS).</summary>
-    public List<ReportReceipt> ReportReceipts { get; set; } = new();
-
     [NotMapped]
     public string OperationText => DisplayText.Operation(OperationType);
 

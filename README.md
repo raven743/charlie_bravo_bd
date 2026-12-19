@@ -31,10 +31,12 @@
 Локальная БД создаётся автоматически:
 `%LOCALAPPDATA%\CheckControl\checkcontrol.db`.
 
-## Схема БД (единая ER-диаграмма v2)
+## Схема БД (часть ER-диаграммы v2, закреплённая за Bravo)
 
-SQLite-схема `CheckControl.Core` приведена к ER-диаграмме v2: таблицы и колонки
-именуются в `snake_case`, связи и назначение сохранены.
+SQLite-схема `CheckControl.Core` приведена к ER-диаграмме v2 в части Bravo:
+таблицы и колонки именуются в `snake_case`, связи и назначение сохранены.
+Таблицы других модулей (`tax_checks`, `analytics_reports`, `report_receipts`)
+в локальной БД Bravo не создаются.
 
 | Таблица ER v2 | Сущность EF | Назначение |
 |---|---|---|
@@ -43,14 +45,10 @@ SQLite-схема `CheckControl.Core` приведена к ER-диаграмм�
 | `row_logs` | `RowLog` | результат обработки строки: номер, фрагмент, `OK/Warning/Error`, сообщение |
 | `receipts` | `Receipt` | чеки: `check_uid`, ФД/ФПД/ФН/ККТ/ИНН, дата, тип операции, суммы, СНО, статус проверки |
 | `source_requisites` | `SourceRequisite` | исходные реквизиты чека: позиция, имя и значение поля, тип, признак ключа |
-| `tax_checks` | `TaxCheck` | проверки СНО и НДС (модуль Golf) |
-| `analytics_reports` | `AnalyticsReport` | сохранённые аналитические отчёты за период |
-| `report_receipts` | `ReportReceipt` | связь «отчёт — чек» (составной первичный ключ) |
 
 Связи: `import_packages 1→N import_logs`, `import_packages 1→N row_logs`,
 `import_logs 1→N row_logs`, `import_packages 1→N receipts`,
-`receipts 1→N source_requisites`, `receipts 1→N tax_checks`,
-`analytics_reports N↔N receipts` через `report_receipts`.
+`receipts 1→N source_requisites`.
 
 Поля, необходимые модулю импорта, сохранены как расширения ER-схемы:
 `row_logs.issue_type`, `row_logs.check_uid`, `receipts.taxpayer_name`,
