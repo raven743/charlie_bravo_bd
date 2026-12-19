@@ -70,6 +70,9 @@ public class ImportPackage
     /// <summary>Журнал результатов обработки строк этого пакета.</summary>
     public List<RowLog> RowLogs { get; set; } = new();
 
+    /// <summary>События импорта пакета (ER: IMPORT_LOGS).</summary>
+    public List<ImportLog> ImportLogs { get; set; } = new();
+
     [NotMapped]
     public string StatusText => DisplayText.PackageStatusText(Status);
 

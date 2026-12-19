@@ -80,14 +80,28 @@ public sealed class ImportService
             failedPackage.Status = PackageStatus.Failed;
             failedPackage.SourceName = SourceNameFor(format);
             failedPackage.ErrorMessage = Truncate(ex.Message, 4000);
-            failedPackage.RowLogs.Add(new RowLog
+
+            var failedImportLog = new ImportLog
+            {
+                EventTime = DateTime.Now,
+                Level = ImportLogLevel.Error,
+                Stage = ImportStage.Parse,
+                OperatorUser = Environment.UserName,
+                Summary = Truncate($"Файл не разобран: {ex.Message}", 1000)
+            };
+
+            var failedRowLog = new RowLog
             {
                 SourceLine = 0,
                 Status = RowStatus.Error,
                 IssueType = RowIssueType.FileParseError,
                 Message = ex.Message,
                 SourceFile = fileInfo.Name
-            });
+            };
+
+            failedPackage.ImportLogs.Add(failedImportLog);
+            failedPackage.RowLogs.Add(failedRowLog);
+            failedImportLog.RowLogs.Add(failedRowLog);
 
             db.Packages.Add(failedPackage);
             db.SaveChanges();
@@ -137,6 +151,7 @@ public sealed class ImportService
                 rowLogs.Add(new RowLog
                 {
                     SourceLine = row.SourceLine,
+                    RawSnippet = BuildSnippet(row),
                     Status = RowStatus.Error,
                     IssueType = RowIssueType.InvalidRow,
                     Message = reason,
@@ -152,6 +167,7 @@ public sealed class ImportService
                 rowLogs.Add(new RowLog
                 {
                     SourceLine = row.SourceLine,
+                    RawSnippet = BuildSnippet(row),
                     Status = RowStatus.Warning,
                     IssueType = RowIssueType.DuplicateImported,
                     Message = $"повторный импорт: чек уже есть в базе (пакет №{existingPackageId}, ID {ShortUid(receipt.CheckUid)})",
@@ -167,6 +183,7 @@ public sealed class ImportService
                 rowLogs.Add(new RowLog
                 {
                     SourceLine = row.SourceLine,
+                    RawSnippet = BuildSnippet(row),
                     Status = RowStatus.Warning,
                     IssueType = RowIssueType.DuplicateInFile,
                     Message = $"дубль в файле: чек уже встречался в строке {firstLine} (ID {ShortUid(receipt.CheckUid)})",
@@ -203,6 +220,7 @@ public sealed class ImportService
                 rowLogs.Add(new RowLog
                 {
                     SourceLine = row.SourceLine,
+                    RawSnippet = BuildSnippet(row),
                     Status = RowStatus.Warning,
                     IssueType = RowIssueType.ValidationWarning,
                     Message = string.Join("; ", notes),
@@ -216,6 +234,7 @@ public sealed class ImportService
                 rowLogs.Add(new RowLog
                 {
                     SourceLine = row.SourceLine,
+                    RawSnippet = BuildSnippet(row),
                     Status = RowStatus.Success,
                     IssueType = RowIssueType.None,
                     Message = "чек принят",
@@ -255,11 +274,6 @@ public sealed class ImportService
             package.ErrorMessage = Truncate(summary, 4000);
         }
 
-        package.Receipts = receipts;
-        package.RowLogs = rowLogs;
-        db.Packages.Add(package);
-        db.SaveChanges();
-
         var message = package.Status switch
         {
             PackageStatus.Processed =>
@@ -271,6 +285,27 @@ public sealed class ImportService
             _ =>
                 $"Ни одна запись не импортирована (ошибок: {error}, повторов: {duplicate})."
         };
+
+        var importLog = new ImportLog
+        {
+            EventTime = DateTime.Now,
+            Level = error > 0
+                ? ImportLogLevel.Error
+                : warning > 0 || duplicate > 0
+                    ? ImportLogLevel.Warning
+                    : ImportLogLevel.Info,
+            Stage = ImportStage.Save,
+            OperatorUser = Environment.UserName,
+            Summary = Truncate(message, 1000)
+        };
+
+        package.Receipts = receipts;
+        package.RowLogs = rowLogs;
+        package.ImportLogs.Add(importLog);
+        importLog.RowLogs.AddRange(rowLogs);
+
+        db.Packages.Add(package);
+        db.SaveChanges();
 
         return new ImportResult
         {
@@ -294,6 +329,13 @@ public sealed class ImportService
     }
 
     private static string ShortUid(string uid) => uid.Length > 12 ? uid[..12] : uid;
+
+    /// <summary>Краткий фрагмент исходной строки для поля row_logs.raw_snippet.</summary>
+    private static string BuildSnippet(ParsedRow row)
+    {
+        var text = string.Join("; ", row.Fields.Take(8).Select(f => $"{f.Name}={f.Value}"));
+        return Truncate(text, 1000);
+    }
 
     private static ImportPackage CreatePackage(FileInfo fileInfo, FileFormat format, string hash, ParsedFile? parsed)
     {
