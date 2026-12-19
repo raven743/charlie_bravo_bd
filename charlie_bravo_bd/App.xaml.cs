@@ -1,17 +1,8 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Configuration;
-using System.Data;
-using System.Linq;
-using System.Threading.Tasks;
-using System.Windows;
+﻿using System.Windows;
 
-namespace charlie_bravo_bd
+namespace charlie_bravo_bd;
+
+/// <summary>Точка входа приложения charlie_bravo_bd (CheckControl).</summary>
+public partial class App : Application
 {
-    /// <summary>
-    /// Логика взаимодействия для App.xaml
-    /// </summary>
-    public partial class App : Application
-    {
-    }
 }

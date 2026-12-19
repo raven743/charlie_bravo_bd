@@ -4,10 +4,25 @@
 
 ## Состав репозитория
 
-- `charlie_bravo_bd/` — приложение и SQL-скрипты команды Charlie (WPF .NET Framework 4.7.2, SQL Server LocalDB).
+- `charlie_bravo_bd/` — **основное приложение** (WPF, .NET 10): выбор и импорт файлов XLSX/XML, пакеты импорта, чеки, журнал обработки строк. В `charlie_bravo_bd/DataBase/` — SQL-скрипты команды Charlie.
 - `src/CheckControl.Core/` — модуль команды Bravo: модели, локальная БД SQLite (EF Core), импорт XLSX/XML/CSV.
-- `src/CheckControl.App/` — WPF-интерфейс модуля Bravo (net10.0-windows): пакеты импорта, чеки, лог обработки строк.
+- `src/CheckControl.App/` — отдельный WPF-интерфейс модуля Bravo (net10.0-windows).
 - `charlie_bravo_bd.slnx` — общее решение.
+
+## Как работает основное приложение
+
+1. Запустите `charlie_bravo_bd`.
+2. Нажмите **«Выбрать файлы XLSX/XML…»** — откроется диалог выбора файлов (можно выбрать сразу несколько).
+3. Файлы импортируются в локальную БД SQLite, в таблицах появляются:
+   - пакет импорта (файл, формат, хэш, дата, счётчики строк);
+   - чеки с уникальным ID и реквизитами;
+   - исходные реквизиты;
+   - журнал результатов по строкам (успешно / предупреждение / ошибка).
+4. Повторный импорт того же файла или чека с тем же `CheckUid` не создаёт дублей.
+5. Кнопка **«Демо-данные»** импортирует примеры из `charlie_bravo_bd/Samples`.
+
+Локальная БД создаётся автоматически:
+`%LOCALAPPDATA%\CheckControl\checkcontrol.db`.
 
 ## Модуль Bravo — импорт XLSX/XML и первичная обработка (ТЗ 5.1)
 
@@ -25,22 +40,20 @@
 
 Схема БД также описана в `src/CheckControl.Core/Database/schema.sql`.
 
-## Сборка и запуск модуля Bravo
+## Сборка и запуск
 
 Требуется .NET SDK 10.
 
 ```powershell
-dotnet build .\src\CheckControl.App\CheckControl.App.csproj
-dotnet run --project .\src\CheckControl.App\CheckControl.App.csproj
+dotnet build .\charlie_bravo_bd\charlie_bravo_bd.csproj
+dotnet run --project .\charlie_bravo_bd\charlie_bravo_bd.csproj
 ```
 
-Локальная база данных создаётся автоматически:
-`%LOCALAPPDATA%\CheckControl\checkcontrol.db`.
+Модуль Bravo отдельным приложением:
 
-Кнопка «Демо-данные» импортирует файлы из `src/CheckControl.App/Samples`
-(`receipts_sample.csv`, `ofd_export_sample.xml`).
-
-Общее решение `charlie_bravo_bd.slnx` открывается в Visual Studio (проект Charlie — .NET Framework 4.7.2).
+```powershell
+dotnet run --project .\src\CheckControl.App\CheckControl.App.csproj
+```
 
 ## Дисклеймер
 

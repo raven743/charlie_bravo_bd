@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Receipts source="ОФД «Такском»" periodFrom="2026-12-01" periodTo="2026-12-15">
+  <Receipt>
+    <Fd>52001</Fd>
+    <Fpd>1020304050</Fpd>
+    <Fn>7380440500334455</Fn>
+    <KktRegNumber>0002234567890456</KktRegNumber>
+    <Inn>7812345678</Inn>
+    <Buyer>ООО «ТехноСервис»</Buyer>
+    <DateTime>2026-12-13T10:05:00</DateTime>
+    <Operation>Приход</Operation>
+    <Total>2450.00</Total>
+    <Cash>0.00</Cash>
+    <Electronic>2450.00</Electronic>
+    <Vat>408.33</Vat>
+    <TaxSystem>ОСН</TaxSystem>
+    <Address>г. Санкт-Петербург, Невский пр-т, д. 45</Address>
+  </Receipt>
+  <Receipt>
+    <Fd>52002</Fd>
+    <Fpd>1020304051</Fpd>
+    <Fn>7380440500334455</Fn>
+    <KktRegNumber>0002234567890456</KktRegNumber>
+    <Inn>7812345678</Inn>
+    <Buyer>ООО «ТехноСервис»</Buyer>
+    <DateTime>2026-12-14T16:40:00</DateTime>
+    <Operation>Приход</Operation>
+    <Total>999.90</Total>
+    <Cash>999.90</Cash>
+    <Electronic>0.00</Electronic>
+    <Vat>0.00</Vat>
+    <TaxSystem>УСН доход</TaxSystem>
+    <Address>г. Санкт-Петербург, Невский пр-т, д. 45</Address>
+  </Receipt>
+  <Receipt>
+    <Fd>52003</Fd>
+    <Fpd>1020304052</Fpd>
+    <Fn>7380440500334455</Fn>
+    <KktRegNumber>0002234567890456</KktRegNumber>
+    <Inn>7812345678</Inn>
+    <Buyer>ООО «ТехноСервис»</Buyer>
+    <DateTime>2026-12-15T12:00:00</DateTime>
+    <Operation>Возврат прихода</Operation>
+    <Total>2450.00</Total>
+    <Cash>0.00</Cash>
+    <Electronic>2450.00</Electronic>
+    <Vat>408.33</Vat>
+    <TaxSystem>ОСН</TaxSystem>
+    <Address>г. Санкт-Петербург, Невский пр-т, д. 45</Address>
+  </Receipt>
+</Receipts>
