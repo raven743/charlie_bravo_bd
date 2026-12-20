@@ -45,6 +45,22 @@ public static class DisplayText
         _ => status.ToString()
     };
 
+    public static string ImportLevel(ImportLogLevel level) => level switch
+    {
+        ImportLogLevel.Info => "Информация",
+        ImportLogLevel.Warning => "Предупреждение",
+        ImportLogLevel.Error => "Ошибка",
+        _ => level.ToString()
+    };
+
+    public static string ImportStageText(ImportStage stage) => stage switch
+    {
+        ImportStage.Parse => "Разбор",
+        ImportStage.Validate => "Проверка",
+        ImportStage.Save => "Сохранение",
+        _ => stage.ToString()
+    };
+
     public static string RowIssue(RowIssueType issue) => issue switch
     {
         RowIssueType.None => "—",

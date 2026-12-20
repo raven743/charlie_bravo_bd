@@ -130,6 +130,35 @@
                         </DataGrid>
                     </Grid>
                 </TabItem>
+
+                <!-- Журнал импорта (ER: import_logs) -->
+                <TabItem x:Name="TabImportLogs" Header="Журнал импорта">
+                    <DataGrid x:Name="GridImportLogs" AutoGenerateColumns="False" IsReadOnly="True"
+                              CanUserAddRows="False">
+                        <DataGrid.RowStyle>
+                            <Style TargetType="DataGridRow">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Level}" Value="Warning">
+                                        <Setter Property="Background" Value="#FFF4CE"/>
+                                        <Setter Property="Foreground" Value="#7A4F01"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Level}" Value="Error">
+                                        <Setter Property="Background" Value="#FDE7E9"/>
+                                        <Setter Property="Foreground" Value="#B42318"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.RowStyle>
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Пакет" Binding="{Binding PackageName}" Width="180"/>
+                            <DataGridTextColumn Header="Время" Binding="{Binding EventTimeText}" Width="140"/>
+                            <DataGridTextColumn Header="Уровень" Binding="{Binding LevelText}" Width="110"/>
+                            <DataGridTextColumn Header="Этап" Binding="{Binding StageText}" Width="100"/>
+                            <DataGridTextColumn Header="Пользователь" Binding="{Binding OperatorUser}" Width="120"/>
+                            <DataGridTextColumn Header="Итог" Binding="{Binding Summary}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </TabItem>
             </TabControl>
         </Grid>
 

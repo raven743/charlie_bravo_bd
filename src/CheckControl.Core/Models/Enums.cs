@@ -66,6 +66,22 @@ public enum RowStatus
     Error
 }
 
+/// <summary>Уровень события импорта (таблица import_logs).</summary>
+public enum ImportLogLevel
+{
+    Info,
+    Warning,
+    Error
+}
+
+/// <summary>Этап импорта, на котором записано событие (таблица import_logs).</summary>
+public enum ImportStage
+{
+    Parse,
+    Validate,
+    Save
+}
+
 /// <summary>
 /// Причина проблемы, выявленной при обработке строки.
 /// Позволяет отделить некорректные данные от дублей и замечаний.

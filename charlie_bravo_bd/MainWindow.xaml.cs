@@ -60,10 +60,18 @@ public partial class MainWindow : Window
             .Take(2000)
             .ToList();
 
+        var importLogs = db.ImportLogs.AsNoTracking()
+            .Include(l => l.ImportPackage)
+            .OrderByDescending(l => l.EventTime)
+            .Take(500)
+            .ToList();
+
         var selectedId = (GridPackages.SelectedItem as ImportPackage)?.Id;
 
         GridPackages.ItemsSource = packages;
         GridChecks.ItemsSource = checks;
+        GridImportLogs.ItemsSource = importLogs;
+        TabImportLogs.Header = $"Журнал импорта ({importLogs.Count})";
 
         if (selectedId is not null)
         {

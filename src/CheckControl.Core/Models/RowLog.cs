@@ -15,8 +15,16 @@ public class RowLog
 
     public ImportPackage? ImportPackage { get; set; }
 
+    /// <summary>Событие импорта, в рамках которого обработана строка (ER: IMPORT_LOGS).</summary>
+    public long ImportLogId { get; set; }
+
+    public ImportLog? ImportLog { get; set; }
+
     /// <summary>Номер строки/записи в исходном файле.</summary>
     public int SourceLine { get; set; }
+
+    /// <summary>Краткий фрагмент исходной строки для диагностики.</summary>
+    public string? RawSnippet { get; set; }
 
     /// <summary>Результат обработки строки.</summary>
     public RowStatus Status { get; set; }
