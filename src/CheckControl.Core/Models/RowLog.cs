@@ -15,11 +15,22 @@ public class RowLog
 
     public ImportPackage? ImportPackage { get; set; }
 
+    /// <summary>Событие импорта, в рамках которого обработана строка (ER: IMPORT_LOGS).</summary>
+    public long ImportLogId { get; set; }
+
+    public ImportLog? ImportLog { get; set; }
+
     /// <summary>Номер строки/записи в исходном файле.</summary>
     public int SourceLine { get; set; }
 
+    /// <summary>Краткий фрагмент исходной строки для диагностики.</summary>
+    public string? RawSnippet { get; set; }
+
     /// <summary>Результат обработки строки.</summary>
     public RowStatus Status { get; set; }
+
+    /// <summary>Причина проблемы: некорректные данные, дубль в файле или в БД, замечания.</summary>
+    public RowIssueType IssueType { get; set; }
 
     /// <summary>Пояснение результата (замечания, причина ошибки, признак повтора).</summary>
     public string Message { get; set; } = string.Empty;
@@ -32,6 +43,15 @@ public class RowLog
 
     [NotMapped]
     public string StatusText => DisplayText.RowStatusText(Status);
+
+    [NotMapped]
+    public string IssueText => DisplayText.RowIssue(IssueType);
+
+    [NotMapped]
+    public bool IsDuplicate => IssueType is RowIssueType.DuplicateInFile or RowIssueType.DuplicateImported;
+
+    [NotMapped]
+    public bool IsProblem => Status != RowStatus.Success;
 
     [NotMapped]
     public string PackageName => ImportPackage?.FileName ?? "—";

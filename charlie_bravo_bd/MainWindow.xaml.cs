@@ -13,6 +13,7 @@ public partial class MainWindow : Window
 {
     private readonly CheckControlDbContextFactory _factory;
     private readonly ImportService _importService;
+    private List<RowLog> _allLogs = new();
 
     public MainWindow()
     {
@@ -53,22 +54,80 @@ public partial class MainWindow : Window
             .OrderByDescending(r => r.SettlementDate)
             .ToList();
 
-        var logs = db.RowLogs.AsNoTracking()
+        _allLogs = db.RowLogs.AsNoTracking()
             .Include(l => l.ImportPackage)
             .OrderByDescending(l => l.Id)
-            .Take(1000)
+            .Take(2000)
+            .ToList();
+
+        var importLogs = db.ImportLogs.AsNoTracking()
+            .Include(l => l.ImportPackage)
+            .OrderByDescending(l => l.EventTime)
+            .Take(500)
             .ToList();
 
         var selectedId = (GridPackages.SelectedItem as ImportPackage)?.Id;
 
         GridPackages.ItemsSource = packages;
         GridChecks.ItemsSource = checks;
-        GridLogs.ItemsSource = logs;
+        GridImportLogs.ItemsSource = importLogs;
+        TabImportLogs.Header = $"Журнал импорта ({importLogs.Count})";
 
         if (selectedId is not null)
         {
             GridPackages.SelectedItem = packages.FirstOrDefault(p => p.Id == selectedId);
         }
+
+        UpdateLogsHeader();
+        RefreshLogs();
+    }
+
+    private void UpdateLogsHeader()
+    {
+        var errors = _allLogs.Count(l => l.Status == RowStatus.Error);
+        var warnings = _allLogs.Count(l => l.Status == RowStatus.Warning);
+        TabLogs.Header = errors == 0 && warnings == 0
+            ? $"Журнал обработки строк ({_allLogs.Count})"
+            : $"Журнал обработки строк: ошибок {errors}, предупреждений {warnings}";
+    }
+
+    /// <summary>Показывает строки журнала с учётом выбранного фильтра (ошибки / предупреждения / дубли).</summary>
+    private void RefreshLogs()
+    {
+        IEnumerable<RowLog> rows = _allLogs;
+
+        switch (CmbLogFilter.SelectedIndex)
+        {
+            case 1:
+                rows = rows.Where(l => l.Status == RowStatus.Error);
+                break;
+            case 2:
+                rows = rows.Where(l => l.Status == RowStatus.Warning);
+                break;
+            case 3:
+                rows = rows.Where(l => l.IsDuplicate);
+                break;
+        }
+
+        var list = rows.ToList();
+        GridLogs.ItemsSource = list;
+
+        var errorCount = list.Count(l => l.Status == RowStatus.Error);
+        var warningCount = list.Count(l => l.Status == RowStatus.Warning);
+        var duplicateCount = list.Count(l => l.IsDuplicate);
+
+        TxtLogSummary.Text =
+            $"Показано строк: {list.Count} (ошибок: {errorCount}, предупреждений: {warningCount}, из них дублей: {duplicateCount})";
+    }
+
+    private void CmbLogFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsInitialized)
+        {
+            return;
+        }
+
+        RefreshLogs();
     }
 
     private void BtnImport_Click(object sender, RoutedEventArgs e)
@@ -94,7 +153,11 @@ public partial class MainWindow : Window
         var files = paths.ToList();
         var messages = new List<string>();
         var duplicates = new List<string>();
+        var problems = new List<string>();
         var processed = 0;
+        var totalErrors = 0;
+        var totalWarnings = 0;
+        var totalDuplicates = 0;
 
         foreach (var path in files)
         {
@@ -105,6 +168,20 @@ public partial class MainWindow : Window
                 if (result.IsDuplicate)
                 {
                     duplicates.Add(result.Message);
+                    totalDuplicates += result.DuplicateRecords;
+                }
+                else
+                {
+                    totalErrors += result.RejectedRecords;
+                    totalWarnings += result.WarningRecords;
+                    totalDuplicates += result.DuplicateRecords;
+
+                    if (result.Errors.Count > 0)
+                    {
+                        var shown = string.Join("; ", result.Errors.Take(3));
+                        var suffix = result.Errors.Count > 3 ? $" и ещё {result.Errors.Count - 3}" : string.Empty;
+                        problems.Add($"{result.FileName}: {shown}{suffix}");
+                    }
                 }
 
                 messages.Add($"{result.FileName}: {result.Message}");
@@ -112,13 +189,17 @@ public partial class MainWindow : Window
             }
             catch (Exception ex)
             {
+                totalErrors++;
+                problems.Add($"{Path.GetFileName(path)}: {ex.Message}");
                 messages.Add($"{Path.GetFileName(path)}: ошибка — {ex.Message}");
             }
         }
 
         RefreshAll();
 
-        TxtStatus.Text = $"Обработано файлов: {processed} из {files.Count}. " + string.Join(" | ", messages);
+        TxtStatus.Text =
+            $"Обработано файлов: {processed} из {files.Count}. Некорректных строк: {totalErrors}, " +
+            $"с замечаниями: {totalWarnings}, дублей: {totalDuplicates}. " + string.Join(" | ", messages);
 
         if (duplicates.Count > 0)
         {
@@ -127,6 +208,22 @@ public partial class MainWindow : Window
                 "Повторный импорт",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
+        }
+
+        if (problems.Count > 0)
+        {
+            var details = string.Join(Environment.NewLine, problems.Take(15));
+            if (problems.Count > 15)
+            {
+                details += Environment.NewLine + $"… и ещё {problems.Count - 15}";
+            }
+
+            MessageBox.Show(
+                "Некорректные строки не импортированы. Подробности — в журнале обработки строк " +
+                "(фильтр «Только ошибки»)." + Environment.NewLine + Environment.NewLine + details,
+                "Выявлены некорректные строки",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
         }
     }
 

@@ -1,4 +1,5 @@
-﻿using System.Security.Cryptography;
+﻿using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 using CheckControl.Core.Data;
 using CheckControl.Core.Models;
@@ -64,6 +65,7 @@ public sealed class ImportService
         var existing = db.Packages.AsNoTracking().FirstOrDefault(p => p.FileHash == hash);
         if (existing is not null)
         {
+            // Дубль целого файла: ничего не импортируем, показываем, где он уже загружен.
             return ImportResult.Duplicate(existing);
         }
 
@@ -78,13 +80,28 @@ public sealed class ImportService
             failedPackage.Status = PackageStatus.Failed;
             failedPackage.SourceName = SourceNameFor(format);
             failedPackage.ErrorMessage = Truncate(ex.Message, 4000);
-            failedPackage.RowLogs.Add(new RowLog
+
+            var failedImportLog = new ImportLog
+            {
+                EventTime = DateTime.Now,
+                Level = ImportLogLevel.Error,
+                Stage = ImportStage.Parse,
+                OperatorUser = Environment.UserName,
+                Summary = Truncate($"Файл не разобран: {ex.Message}", 1000)
+            };
+
+            var failedRowLog = new RowLog
             {
                 SourceLine = 0,
                 Status = RowStatus.Error,
+                IssueType = RowIssueType.FileParseError,
                 Message = ex.Message,
                 SourceFile = fileInfo.Name
-            });
+            };
+
+            failedPackage.ImportLogs.Add(failedImportLog);
+            failedPackage.RowLogs.Add(failedRowLog);
+            failedImportLog.RowLogs.Add(failedRowLog);
 
             db.Packages.Add(failedPackage);
             db.SaveChanges();
@@ -99,10 +116,21 @@ public sealed class ImportService
         var rowLogs = new List<RowLog>();
         var errors = new List<string>();
 
+        // Уже импортированные чеки: UID → номер пакета (для сообщения о повторе).
         var existingUids = db.Receipts.AsNoTracking()
-            .Select(r => r.CheckUid)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var batchUids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            .Select(r => new { r.CheckUid, r.ImportPackageId })
+            .ToDictionary(r => r.CheckUid, r => r.ImportPackageId, StringComparer.OrdinalIgnoreCase);
+
+        // Возможные дубли по паре ФН + ФД (у одного чека может отличаться ФПД).
+        var existingFdKeys = db.Receipts.AsNoTracking()
+            .Select(r => new { r.FiscalDriveNumber, r.FiscalDocumentNumber, r.ImportPackageId })
+            .ToList()
+            .GroupBy(r => FdKey(r.FiscalDriveNumber, r.FiscalDocumentNumber), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().ImportPackageId, StringComparer.OrdinalIgnoreCase);
+
+        // Чеки, встретившиеся в текущем файле: UID → номер строки.
+        var batchUids = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var batchFdKeys = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
         var success = 0;
         var warning = 0;
@@ -116,13 +144,16 @@ public sealed class ImportService
             var receipt = ReceiptMapper.Map(row, fileInfo.Name, out var rowError);
             if (receipt is null)
             {
+                // Некорректная строка: обязательные поля отсутствуют или значения не разобраны.
                 error++;
                 var reason = rowError ?? "строка не разобрана";
                 errors.Add($"Строка {row.SourceLine}: {reason}");
                 rowLogs.Add(new RowLog
                 {
                     SourceLine = row.SourceLine,
+                    RawSnippet = BuildSnippet(row),
                     Status = RowStatus.Error,
+                    IssueType = RowIssueType.InvalidRow,
                     Message = reason,
                     SourceFile = fileInfo.Name
                 });
@@ -130,30 +161,69 @@ public sealed class ImportService
             }
 
             // Механизм выявления повторного импорта: уникальный идентификатор чека.
-            if (existingUids.Contains(receipt.CheckUid) || !batchUids.Add(receipt.CheckUid))
+            if (existingUids.TryGetValue(receipt.CheckUid, out var existingPackageId))
             {
                 duplicate++;
                 rowLogs.Add(new RowLog
                 {
                     SourceLine = row.SourceLine,
+                    RawSnippet = BuildSnippet(row),
                     Status = RowStatus.Warning,
-                    Message = $"повторный чек: уже импортирован (ID {ShortUid(receipt.CheckUid)})",
+                    IssueType = RowIssueType.DuplicateImported,
+                    Message = $"повторный импорт: чек уже есть в базе (пакет №{existingPackageId}, ID {ShortUid(receipt.CheckUid)})",
                     CheckUid = receipt.CheckUid,
                     SourceFile = fileInfo.Name
                 });
                 continue;
             }
 
-            receipts.Add(receipt);
+            if (batchUids.TryGetValue(receipt.CheckUid, out var firstLine))
+            {
+                duplicate++;
+                rowLogs.Add(new RowLog
+                {
+                    SourceLine = row.SourceLine,
+                    RawSnippet = BuildSnippet(row),
+                    Status = RowStatus.Warning,
+                    IssueType = RowIssueType.DuplicateInFile,
+                    Message = $"дубль в файле: чек уже встречался в строке {firstLine} (ID {ShortUid(receipt.CheckUid)})",
+                    CheckUid = receipt.CheckUid,
+                    SourceFile = fileInfo.Name
+                });
+                continue;
+            }
 
-            if (receipt.ValidationStatus == ValidationStatus.Warning)
+            batchUids[receipt.CheckUid] = row.SourceLine;
+
+            var notes = new List<string>();
+            if (!string.IsNullOrWhiteSpace(receipt.ValidationMessage))
+            {
+                notes.Add(receipt.ValidationMessage);
+            }
+
+            // Тот же ФН + ФД, но другой UID — вероятен дубль с отличающимися реквизитами.
+            var fdKey = FdKey(receipt.FiscalDriveNumber, receipt.FiscalDocumentNumber);
+            if (existingFdKeys.TryGetValue(fdKey, out var fdPackageId))
+            {
+                notes.Add($"возможный дубль: чек с ФД {receipt.FiscalDocumentNumber} уже есть в базе (пакет №{fdPackageId}), отличается ФПД или сумма");
+            }
+            else if (batchFdKeys.TryGetValue(fdKey, out var fdLine))
+            {
+                notes.Add($"возможный дубль: чек с ФД {receipt.FiscalDocumentNumber} уже встречался в строке {fdLine}, отличается ФПД или сумма");
+            }
+
+            batchFdKeys[fdKey] = row.SourceLine;
+
+            if (notes.Count > 0)
             {
                 warning++;
                 rowLogs.Add(new RowLog
                 {
                     SourceLine = row.SourceLine,
+                    RawSnippet = BuildSnippet(row),
                     Status = RowStatus.Warning,
-                    Message = receipt.ValidationMessage ?? "есть замечания",
+                    IssueType = RowIssueType.ValidationWarning,
+                    Message = string.Join("; ", notes),
                     CheckUid = receipt.CheckUid,
                     SourceFile = fileInfo.Name
                 });
@@ -164,12 +234,16 @@ public sealed class ImportService
                 rowLogs.Add(new RowLog
                 {
                     SourceLine = row.SourceLine,
+                    RawSnippet = BuildSnippet(row),
                     Status = RowStatus.Success,
+                    IssueType = RowIssueType.None,
                     Message = "чек принят",
                     CheckUid = receipt.CheckUid,
                     SourceFile = fileInfo.Name
                 });
             }
+
+            receipts.Add(receipt);
         }
 
         package.TotalRecords = parsed.Rows.Count;
@@ -200,20 +274,38 @@ public sealed class ImportService
             package.ErrorMessage = Truncate(summary, 4000);
         }
 
-        package.Receipts = receipts;
-        package.RowLogs = rowLogs;
-        db.Packages.Add(package);
-        db.SaveChanges();
-
         var message = package.Status switch
         {
             PackageStatus.Processed =>
-                $"Обработано строк: {package.TotalRecords}. Принято чеков: {package.ImportedRecords} (с замечаниями: {warning}), повторов: {duplicate}.",
+                $"Обработано строк: {package.TotalRecords}. Принято чеков: {package.ImportedRecords} " +
+                $"(с замечаниями: {warning}), повторов: {duplicate}.",
             PackageStatus.PartiallyProcessed =>
-                $"Обработано строк: {package.TotalRecords}. Принято: {package.ImportedRecords}, ошибок: {error}, повторов: {duplicate}.",
+                $"Обработано строк: {package.TotalRecords}. Принято: {package.ImportedRecords}, " +
+                $"ошибок: {error}, с замечаниями: {warning}, повторов: {duplicate}.",
             _ =>
                 $"Ни одна запись не импортирована (ошибок: {error}, повторов: {duplicate})."
         };
+
+        var importLog = new ImportLog
+        {
+            EventTime = DateTime.Now,
+            Level = error > 0
+                ? ImportLogLevel.Error
+                : warning > 0 || duplicate > 0
+                    ? ImportLogLevel.Warning
+                    : ImportLogLevel.Info,
+            Stage = ImportStage.Save,
+            OperatorUser = Environment.UserName,
+            Summary = Truncate(message, 1000)
+        };
+
+        package.Receipts = receipts;
+        package.RowLogs = rowLogs;
+        package.ImportLogs.Add(importLog);
+        importLog.RowLogs.AddRange(rowLogs);
+
+        db.Packages.Add(package);
+        db.SaveChanges();
 
         return new ImportResult
         {
@@ -223,13 +315,27 @@ public sealed class ImportService
             TotalRecords = package.TotalRecords,
             ImportedRecords = package.ImportedRecords,
             RejectedRecords = package.RejectedRecords,
+            WarningRecords = package.WarningRecords,
+            DuplicateRecords = package.DuplicateRecords,
             Status = package.Status,
             Message = message,
             Errors = errors
         };
     }
 
+    private static string FdKey(string fiscalDriveNumber, long fiscalDocumentNumber)
+    {
+        return fiscalDriveNumber + "|" + fiscalDocumentNumber.ToString(CultureInfo.InvariantCulture);
+    }
+
     private static string ShortUid(string uid) => uid.Length > 12 ? uid[..12] : uid;
+
+    /// <summary>Краткий фрагмент исходной строки для поля row_logs.raw_snippet.</summary>
+    private static string BuildSnippet(ParsedRow row)
+    {
+        var text = string.Join("; ", row.Fields.Take(8).Select(f => $"{f.Name}={f.Value}"));
+        return Truncate(text, 1000);
+    }
 
     private static ImportPackage CreatePackage(FileInfo fileInfo, FileFormat format, string hash, ParsedFile? parsed)
     {

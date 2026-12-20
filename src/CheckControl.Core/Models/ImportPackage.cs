@@ -70,6 +70,9 @@ public class ImportPackage
     /// <summary>Журнал результатов обработки строк этого пакета.</summary>
     public List<RowLog> RowLogs { get; set; } = new();
 
+    /// <summary>События импорта пакета (ER: IMPORT_LOGS).</summary>
+    public List<ImportLog> ImportLogs { get; set; } = new();
+
     [NotMapped]
     public string StatusText => DisplayText.PackageStatusText(Status);
 
@@ -111,4 +114,14 @@ public class ImportPackage
 
     [NotMapped]
     public bool HasErrors => RejectedRecords > 0 || Status == PackageStatus.Failed;
+
+    /// <summary>Всего проблемных строк: ошибки, замечания и дубли.</summary>
+    [NotMapped]
+    public int ProblemRecords => ErrorRecords + WarningRecords + DuplicateRecords;
+
+    [NotMapped]
+    public bool HasIssues => ProblemRecords > 0 || Status == PackageStatus.Failed;
+
+    [NotMapped]
+    public string ProblemText => ProblemRecords == 0 ? "—" : ProblemRecords.ToString();
 }
