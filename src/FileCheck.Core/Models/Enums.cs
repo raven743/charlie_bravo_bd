@@ -7,7 +7,10 @@ public enum FileFormat
     Csv,
 
     /// <summary>Документ XML.</summary>
-    Xml
+    Xml,
+
+    /// <summary>Книга Excel (XLSX).</summary>
+    Xlsx
 }
 
 /// <summary>Тип значения поля для правил проверки.</summary>

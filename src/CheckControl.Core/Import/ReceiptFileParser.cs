@@ -62,6 +62,12 @@ public static class ReceiptFileParser
         for (var rowIndex = 1; rowIndex < rows.Count; rowIndex++)
         {
             var values = rows[rowIndex];
+            if (values.Count > 0 && IsTotalsRow(values[0]))
+            {
+                // Итоговая строка выгрузки ОФД («Итого:; ...») не является чеком.
+                continue;
+            }
+
             var fields = new List<RawField>();
 
             for (var column = 0; column < header.Count; column++)
@@ -220,6 +226,12 @@ public static class ReceiptFileParser
     private static DateTime? ParseDate(string? text)
     {
         return ReceiptMapper.TryParseDate(text, out var value) ? value : null;
+    }
+
+    private static bool IsTotalsRow(string? firstValue)
+    {
+        var text = (firstValue ?? string.Empty).Trim().TrimStart('\uFEFF').Trim();
+        return text.StartsWith("Итого", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Чтение файла: UTF-8/UTF-16 по BOM, иначе UTF-8, при ошибке — Windows-1251.</summary>

@@ -23,19 +23,4 @@ public partial class DataVaultView : UserControl
 
     /// <summary>ViewModel компонента (доступна хосту для дополнительной интеграции).</summary>
     public DataVaultViewModel ViewModel => _viewModel;
-
-    private void View_DragOver(object sender, DragEventArgs e)
-    {
-        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
-        e.Handled = true;
-    }
-
-    private async void View_Drop(object sender, DragEventArgs e)
-    {
-        if (e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0)
-        {
-            e.Handled = true;
-            await _viewModel.ImportFilesAsync(files);
-        }
-    }
 }

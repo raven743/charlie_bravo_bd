@@ -96,7 +96,8 @@ internal static class FieldValueValidator
                 break;
 
             case FieldDataType.Fpd:
-                if (!IsAsciiDigits(value, 10, 10))
+                // В выгрузках ОФД ФП может быть числом без ведущих нулей (до 10 цифр).
+                if (!IsAsciiDigits(value, 1, 10))
                 {
                     TypeError(issues, rule, fieldName, value, recordNumber, lineNumber);
                     return;

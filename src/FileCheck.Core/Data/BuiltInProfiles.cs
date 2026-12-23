@@ -11,13 +11,16 @@ public static class BuiltInProfiles
 {
     public const string CsvProfileName = "Фискальные чеки — CSV (обязательные поля)";
     public const string XmlProfileName = "Фискальные чеки — XML (обязательные поля)";
+    public const string OfdCsvProfileName = "Выгрузка ОФД — CSV (обязательные поля)";
+    public const string OfdXlsxProfileName = "Выгрузка ОФД — XLSX (обязательные поля)";
 
     private const string OperationPattern =
         @"(?i)^(приход|возврат[ ]?прихода?|расход|возврат[ ]?расхода?|income|expense|income[ ]?refund|expense[ ]?refund|[1-4])$";
 
     private static readonly string[] DateAliases =
     {
-        "Дата", "Дата расчёта", "Дата расчета", "Дата и время расчёта", "ДатаВремяРасчета",
+        "Дата", "Дата/время", "Дата время", "Дата и время", "Дата расчёта", "Дата расчета",
+        "Дата и время расчёта", "ДатаВремяРасчета",
         "Date", "DateTime", "ReceiptDate", "SettlementDate"
     };
 
@@ -29,13 +32,13 @@ public static class BuiltInProfiles
 
     private static readonly string[] FpdAliases =
     {
-        "ФПД", "ФискальныйПризнак", "Фискальный признак", "Фискальный признак документа",
+        "ФПД", "ФП", "ФискальныйПризнак", "Фискальный признак", "Фискальный признак документа",
         "FPD", "Fpd", "FiscalSign", "FiscalSignDocument"
     };
 
     private static readonly string[] FnAliases =
     {
-        "ФН", "НомерФН", "Номер фискального накопителя", "Заводской номер ФН",
+        "ФН", "НомерФН", "Номер ФН", "Номер фискального накопителя", "Заводской номер ФН",
         "FN", "Fn", "FiscalDrive", "FiscalDriveNumber"
     };
 
@@ -59,13 +62,13 @@ public static class BuiltInProfiles
 
     private static readonly string[] OperationAliases =
     {
-        "Тип", "Тип операции", "Признак расчёта", "Тип расчёта",
+        "Тип", "Тип операции", "Признак расчёта", "Признак расчета", "Тип расчёта",
         "Operation", "OperationType", "PaymentType"
     };
 
     private static readonly string[] TotalAliases =
     {
-        "Сумма", "Сумма расчёта", "Сумма расчета", "Сумма документа", "Итог",
+        "Сумма", "Сумма расчёта", "Сумма расчета", "Сумма документа", "Итог", "Итого",
         "Sum", "Total", "TotalSum"
     };
 
@@ -89,7 +92,7 @@ public static class BuiltInProfiles
 
     private static readonly string[] TaxSystemAliases =
     {
-        "СНО", "Система налогообложения",
+        "СНО", "Система налогообложения", "Тип налогообложения",
         "TaxSystem", "TaxationSystem"
     };
 
@@ -116,12 +119,60 @@ public static class BuiltInProfiles
             added++;
         }
 
+        if (!existingNames.Contains(OfdCsvProfileName))
+        {
+            db.Profiles.Add(CreateOfdProfile(FileFormat.Csv, OfdCsvProfileName, now));
+            added++;
+        }
+
+        if (!existingNames.Contains(OfdXlsxProfileName))
+        {
+            db.Profiles.Add(CreateOfdProfile(FileFormat.Xlsx, OfdXlsxProfileName, now));
+            added++;
+        }
+
         if (added > 0)
         {
             db.SaveChanges();
         }
 
         return added;
+    }
+
+    /// <summary>
+    /// Профиль для выгрузки ОФД (CSV или XLSX): ИНН пользователя в такой выгрузке отсутствует,
+    /// поэтому он необязателен; проверяются ФД, ФП, ФН, РНМ, дата, признак расчёта и итог.
+    /// </summary>
+    public static ValidationProfile CreateOfdProfile(FileFormat format, string name, DateTime now)
+    {
+        var formatText = DisplayText.Format(format);
+        return new ValidationProfile
+        {
+            Name = name,
+            Format = format,
+            Description = $"Проверка выгрузки ОФД ({formatText}): обязательные ФД, ФП, ФН, РНМ, дата/время, " +
+                          "признак расчёта и итог; ИНН пользователя в выгрузке ОФД не содержится и не требуется. " +
+                          "Дополнительно контролируются форматы наличных, электронных, НДС и СНО.",
+            IsBuiltIn = true,
+            CreatedAt = now,
+            UpdatedAt = now,
+            Rules = new List<ValidationRule>
+            {
+                Rule("НомерФД", "Номер фискального документа (ФД)", FdAliases, FieldDataType.Integer, required: true, minValue: 1, maxValue: 999999999),
+                Rule("ФискальныйПризнак", "Фискальный признак документа (ФП / ФПД)", FpdAliases, FieldDataType.Fpd, required: true),
+                Rule("НомерФН", "Номер фискального накопителя (ФН)", FnAliases, FieldDataType.Fn, required: true),
+                Rule("РегНомерККТ", "Регистрационный номер ККТ (РНМ)", KktAliases, FieldDataType.Kkt, required: true),
+                Rule("ИНН", "ИНН пользователя (необязательно для ОФД)", InnAliases, FieldDataType.Inn, required: false),
+                Rule("Наименование", "Покупатель / пользователь", NameAliases, FieldDataType.String, required: false, maxLength: 300),
+                Rule("ДатаРасчета", "Дата и время расчёта", DateAliases, FieldDataType.Date, required: true),
+                Rule("ТипОперации", "Тип операции (признак расчёта)", OperationAliases, FieldDataType.String, required: true, pattern: OperationPattern),
+                Rule("Сумма", "Итоговая сумма расчёта", TotalAliases, FieldDataType.Decimal, required: true, minValue: 0.01m, maxValue: 999999999999m),
+                Rule("Наличными", "Сумма наличными", CashAliases, FieldDataType.Decimal, required: false, minValue: 0m, maxValue: 999999999999m),
+                Rule("Безналичными", "Сумма безналичными", ElectronicAliases, FieldDataType.Decimal, required: false, minValue: 0m, maxValue: 999999999999m),
+                Rule("НДС", "Сумма НДС", VatAliases, FieldDataType.Decimal, required: false, minValue: 0m, maxValue: 999999999999m),
+                Rule("СНО", "Система налогообложения", TaxSystemAliases, FieldDataType.String, required: false, maxLength: 100)
+            }
+        };
     }
 
     public static ValidationProfile CreateCsvProfile(DateTime now)

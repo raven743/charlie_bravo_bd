@@ -75,7 +75,7 @@ public sealed class ImportService
         {
             var failedPackage = CreatePackage(fileInfo, format, hash, parsed: null);
             failedPackage.Status = PackageStatus.Failed;
-            failedPackage.SourceName = format == FileFormat.Csv ? "CSV-файл" : "XML-файл";
+            failedPackage.SourceName = DefaultSourceName(format);
             failedPackage.ErrorMessage = Truncate(ex.Message, 4000);
 
             db.Packages.Add(failedPackage);
@@ -163,12 +163,19 @@ public sealed class ImportService
             FileSizeBytes = fileInfo.Length,
             FileHash = hash,
             ImportedAt = DateTime.Now,
-            SourceName = parsed?.SourceName ?? (format == FileFormat.Csv ? "CSV-файл" : "XML-файл"),
+            SourceName = parsed?.SourceName ?? DefaultSourceName(format),
             PeriodFrom = parsed?.PeriodFrom,
             PeriodTo = parsed?.PeriodTo,
             Status = PackageStatus.Processing
         };
     }
+
+    private static string DefaultSourceName(FileFormat format) => format switch
+    {
+        FileFormat.Csv => "CSV-файл",
+        FileFormat.Xlsx => "XLSX-файл",
+        _ => "XML-файл"
+    };
 
     private static FileFormat DetectFormat(string path)
     {
@@ -176,6 +183,11 @@ public sealed class ImportService
         if (extension == ".xml")
         {
             return FileFormat.Xml;
+        }
+
+        if (extension is ".xlsx" or ".xlsm")
+        {
+            return FileFormat.Xlsx;
         }
 
         if (extension is ".csv" or ".txt")

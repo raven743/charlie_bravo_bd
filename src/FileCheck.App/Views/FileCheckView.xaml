@@ -7,14 +7,10 @@
              Foreground="#0F172A"
              FontFamily="Segoe UI"
              UseLayoutRounding="True"
-             SnapsToDevicePixels="True"
-             AllowDrop="True"
-             DragOver="View_DragOver"
-             Drop="View_Drop">
+             SnapsToDevicePixels="True">
 
     <UserControl.InputBindings>
         <KeyBinding Key="F5" Command="{Binding RefreshCommand}"/>
-        <KeyBinding Key="O" Modifiers="Control" Command="{Binding CheckFileCommand}"/>
     </UserControl.InputBindings>
 
     <UserControl.Resources>
@@ -121,10 +117,10 @@
 
             <StackPanel Grid.Column="1" Margin="14,0,12,0" VerticalAlignment="Center">
                 <TextBlock Text="Проверка файлов" FontSize="22" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
-                <TextBlock Text="Структура и обязательные поля фискальных чеков (CSV, XML)  →  проверки  →  замечания  →  профили и правила"
+                <TextBlock Text="Структура и обязательные поля фискальных чеков (CSV, XLSX, XML)  →  проверки  →  замечания  →  профили и правила"
                            FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0"
                            TextTrimming="CharacterEllipsis"
-                           ToolTip="Структура и обязательные поля фискальных чеков (CSV, XML): проверки, замечания, профили и правила"/>
+                           ToolTip="Файлы проверяются автоматически после импорта на вкладке «Импорт и обработка». Здесь доступны история проверок, замечания, профили и правила."/>
             </StackPanel>
 
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
@@ -140,15 +136,6 @@
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
-                <Button Style="{StaticResource PrimaryButton}" Command="{Binding CheckFileCommand}" Margin="8,0,0,0"
-                        ToolTip="Выбрать CSV/XML файлы и проверить по выбранному профилю (Ctrl+O). Файлы также можно перетащить в окно.">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE73E;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center"/>
-                        <TextBlock Text="Проверить файл" Margin="8,0,0,0"/>
-                    </StackPanel>
-                </Button>
-                <Button Style="{StaticResource SecondaryButton}" Command="{Binding AddDemoCommand}" Content="Демо-данные"
-                        Margin="8,0,0,0" ToolTip="Сформировать и проверить ещё два демонстрационных файла (CSV с ошибками и корректный XML)"/>
                 <Button Style="{StaticResource SecondaryButton}" Command="{Binding RefreshCommand}" Content="Обновить"
                         Margin="8,0,0,0" ToolTip="Перечитать данные из БД (F5)"/>
             </StackPanel>
@@ -243,7 +230,7 @@
                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="20">
                                 <TextBlock Text="&#xE73E;" Style="{StaticResource EmptyIcon}"/>
                                 <TextBlock Text="Проверок пока нет" Style="{StaticResource EmptyTitle}"/>
-                                <TextBlock Text="Нажмите «Проверить файл» или перетащите CSV/XML в окно компонента." Style="{StaticResource EmptyHint}"/>
+                                <TextBlock Text="Проверки появятся автоматически после импорта файлов на вкладке «Импорт и обработка»." Style="{StaticResource EmptyHint}"/>
                             </StackPanel>
                         </Border>
                     </Grid>

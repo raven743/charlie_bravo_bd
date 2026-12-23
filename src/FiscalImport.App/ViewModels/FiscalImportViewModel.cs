@@ -682,6 +682,74 @@ public sealed class FiscalImportViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Автоматический импорт файлов без диалогов (вызывается хостом с вкладки «Импорт и обработка»).
+    /// Дубликаты и ошибки не прерывают обработку остальных файлов.
+    /// </summary>
+    public async Task<IReadOnlyList<ImportResult>> ImportFilesSilentlyAsync(IEnumerable<string> paths)
+    {
+        var results = new List<ImportResult>();
+        var files = paths
+            .Where(p => !string.IsNullOrWhiteSpace(p) && File.Exists(p))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (IsBusy || files.Count == 0)
+        {
+            return results;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var lastPackageId = 0;
+            foreach (var file in files)
+            {
+                StatusMessage = $"Импорт «{Path.GetFileName(file)}»…";
+                try
+                {
+                    var result = await _importService.ImportFileAsync(file);
+                    results.Add(result);
+                    if (result.PackageId > 0)
+                    {
+                        lastPackageId = result.PackageId;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    results.Add(new ImportResult
+                    {
+                        FileName = Path.GetFileName(file),
+                        Success = false,
+                        Message = "Ошибка импорта: " + ex.Message
+                    });
+                }
+            }
+
+            RefreshAll();
+            if (lastPackageId > 0)
+            {
+                SelectedPackage = Packages.FirstOrDefault(p => p.Id == lastPackageId) ?? SelectedPackage;
+            }
+
+            var imported = results.Where(r => r.Success).ToList();
+            StatusMessage =
+                $"Импортировано файлов: {imported.Count} · чеков: {imported.Sum(r => r.ImportedRecords)}" +
+                (results.Any(r => r.IsDuplicate) ? $" · дубликатов: {results.Count(r => r.IsDuplicate)}" : string.Empty) +
+                (results.Any(r => !r.Success && !r.IsDuplicate) ? $" · ошибок: {results.Count(r => !r.Success && !r.IsDuplicate)}" : string.Empty);
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = "Ошибка импорта: " + ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        return results;
+    }
+
     private async Task AddDemoAsync()
     {
         if (IsBusy)

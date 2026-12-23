@@ -154,7 +154,7 @@ public sealed class DataVaultViewModel : DataVaultObservableObject
     public string RecordsEmptyTitle => Records.Count == 0 ? "Записей пока нет" : "Ничего не найдено";
 
     public string RecordsEmptyHint => Records.Count == 0
-        ? "Нажмите «Импорт результатов» или перетащите JSON/CSV с результатами распознавания в окно."
+        ? "Записи появятся автоматически после импорта файла на вкладке «Импорт и обработка»."
         : "Измените поисковый запрос или очистите его.";
 
     public bool IsBatchesEmpty => Batches.Count == 0;
@@ -218,7 +218,8 @@ public sealed class DataVaultViewModel : DataVaultObservableObject
 
     // ---------- Загрузка данных ----------
 
-    private void RefreshAll()
+    /// <summary>Перечитать данные из БД (используется кнопкой «Обновить» и хостом при переключении вкладок).</summary>
+    public void RefreshAll()
     {
         ApplyStats(_service.GetStats());
         LoadRecords();
@@ -436,6 +437,66 @@ public sealed class DataVaultViewModel : DataVaultObservableObject
         {
             IsBusy = false;
         }
+    }
+
+    /// <summary>
+    /// Автоматический импорт файлов без диалогов (вызывается хостом с вкладки «Импорт и обработка»).
+    /// </summary>
+    public async Task<IReadOnlyList<RecognitionBatchResult>> ImportFilesSilentlyAsync(IEnumerable<string> paths)
+    {
+        var results = new List<RecognitionBatchResult>();
+        var files = paths
+            .Where(p => !string.IsNullOrWhiteSpace(p) && File.Exists(p))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (IsBusy || files.Count == 0)
+        {
+            return results;
+        }
+
+        IsBusy = true;
+        try
+        {
+            foreach (var file in files)
+            {
+                StatusMessage = $"Импорт «{Path.GetFileName(file)}»…";
+                try
+                {
+                    var batch = await Task.Run(() => RecognitionImportReader.ReadFile(file));
+                    var result = await Task.Run(() => _service.SaveBatch(batch));
+                    results.Add(result);
+                }
+                catch (Exception ex)
+                {
+                    StatusMessage = "Ошибка импорта: " + ex.Message;
+                }
+            }
+
+            RefreshAll();
+            var lastSaved = results.LastOrDefault(r => r.BatchId.HasValue);
+            if (lastSaved?.BatchId is int batchId)
+            {
+                SelectedBatch = Batches.FirstOrDefault(b => b.Id == batchId) ?? SelectedBatch;
+            }
+
+            if (results.Count > 0)
+            {
+                StatusMessage =
+                    $"Импорт завершён: файлов {results.Count} · сохранено {results.Sum(r => r.AcceptedRecords)} · " +
+                    $"отклонено {results.Sum(r => r.RejectedRecords)} · дубликатов {results.Sum(r => r.DuplicateRecords)}";
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = "Ошибка импорта: " + ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        return results;
     }
 
     private async Task AddDemoAsync()

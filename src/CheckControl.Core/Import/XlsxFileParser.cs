@@ -90,6 +90,12 @@ public static class XlsxFileParser
                 continue;
             }
 
+            // Итоговая строка выгрузки ОФД («Итого:; ...») не является чеком.
+            if (fields[0].Value.Trim().StartsWith("Итого", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             var lineNumber = (int)(rows[rowIndex].RowIndex?.Value ?? (uint)(rowIndex + 1));
             parsed.Rows.Add(new ParsedRow
             {

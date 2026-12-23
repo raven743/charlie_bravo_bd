@@ -4,7 +4,8 @@ namespace FiscalImport.Core.Models;
 public enum FileFormat
 {
     Csv,
-    Xml
+    Xml,
+    Xlsx
 }
 
 /// <summary>Состояние обработки пакета импорта.</summary>

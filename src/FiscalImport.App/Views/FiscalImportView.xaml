@@ -7,14 +7,10 @@
         Foreground="#0F172A"
         FontFamily="Segoe UI"
         UseLayoutRounding="True"
-        SnapsToDevicePixels="True"
-        AllowDrop="True"
-        DragOver="View_DragOver"
-        Drop="View_Drop">
+        SnapsToDevicePixels="True">
 
     <UserControl.InputBindings>
         <KeyBinding Key="F5" Command="{Binding RefreshCommand}"/>
-        <KeyBinding Key="O" Modifiers="Control" Command="{Binding ImportFileCommand}"/>
     </UserControl.InputBindings>
 
     <UserControl.Resources>
@@ -96,20 +92,11 @@
 
             <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
                 <TextBlock Text="Реестр фискальных чеков" FontSize="22" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
-                <TextBlock Text="Импорт выгрузок ОФД (CSV, XML)  →  пакеты  →  чеки  →  исходные реквизиты"
+                <TextBlock Text="Пакеты и чеки выгрузок ОФД (CSV, XLSX, XML)  →  чеки  →  исходные реквизиты"
                            FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0"/>
             </StackPanel>
 
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Style="{StaticResource PrimaryButton}" Command="{Binding ImportFileCommand}"
-                        ToolTip="Выбрать CSV/XML файлы (Ctrl+O). Файлы также можно перетащить в окно.">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center"/>
-                        <TextBlock Text="Импортировать файл" Margin="8,0,0,0"/>
-                    </StackPanel>
-                </Button>
-                <Button Style="{StaticResource SecondaryButton}" Command="{Binding AddDemoCommand}" Margin="8,0,0,0"
-                        Content="Демо-данные" ToolTip="Сформировать и импортировать ещё два демонстрационных пакета (CSV и XML)"/>
                 <Button Style="{StaticResource SecondaryButton}" Command="{Binding RefreshCommand}" Margin="8,0,0,0"
                         Content="Обновить" ToolTip="Перечитать данные из БД (F5)"/>
             </StackPanel>
@@ -203,7 +190,7 @@
                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                 <TextBlock Text="&#xE8B7;" Style="{StaticResource EmptyIcon}"/>
                                 <TextBlock Text="Пакетов пока нет" Style="{StaticResource EmptyTitle}"/>
-                                <TextBlock Text="Нажмите «Импортировать файл» или перетащите CSV/XML в окно приложения." Style="{StaticResource EmptyHint}"/>
+                                <TextBlock Text="Пакеты появятся автоматически после импорта файлов на вкладке «Импорт и обработка»." Style="{StaticResource EmptyHint}"/>
                             </StackPanel>
                         </Border>
                     </Grid>
@@ -420,7 +407,7 @@
                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                 <TextBlock Text="&#xE8A5;" Style="{StaticResource EmptyIcon}"/>
                                 <TextBlock Text="Чеки не найдены" Style="{StaticResource EmptyTitle}"/>
-                                <TextBlock Text="Измените условия фильтра или импортируйте файл с выгрузкой чеков." Style="{StaticResource EmptyHint}"/>
+                                <TextBlock Text="Измените условия фильтра или очистите поиск — чеки появятся после импорта на вкладке «Импорт и обработка»." Style="{StaticResource EmptyHint}"/>
                             </StackPanel>
                         </Border>
                     </Grid>

@@ -104,18 +104,18 @@ internal static class FieldAliases
         var map = new Dictionary<string, string>(StringComparer.Ordinal);
 
         Add(map, "documentNumber", "НомерФД", "ФД", "Номер документа", "Номер документа ФД", "FD", "Fd", "DocumentNumber", "FiscalDocumentNumber", "DocNumber");
-        Add(map, "fiscalSign", "ФПД", "ФискальныйПризнак", "Фискальный признак", "Фискальный признак документа", "FPD", "FiscalSign");
-        Add(map, "fiscalDriveNumber", "ФН", "НомерФН", "Номер фискального накопителя", "FN", "FiscalDriveNumber");
-        Add(map, "kktRegNumber", "ККТ", "РегНомер", "РегНомерККТ", "Рег. номер ККТ", "Регистрационный номер ККТ", "KKT", "KktRegNumber", "RegistrationNumber");
+        Add(map, "fiscalSign", "ФПД", "ФП", "ФискальныйПризнак", "Фискальный признак", "Фискальный признак документа", "FPD", "FiscalSign", "FP");
+        Add(map, "fiscalDriveNumber", "ФН", "НомерФН", "Номер ФН", "Номер фискального накопителя", "FN", "FiscalDriveNumber");
+        Add(map, "kktRegNumber", "ККТ", "РегНомер", "РегНомерККТ", "Рег. номер ККТ", "Регистрационный номер ККТ", "РНМ", "KKT", "KktRegNumber", "RegistrationNumber", "RNM");
         Add(map, "inn", "ИНН", "ИНН пользователя", "INN", "Inn", "TaxpayerInn");
         Add(map, "buyerName", "Наименование", "Покупатель", "Наименование пользователя", "Name", "Buyer", "BuyerName", "TaxpayerName");
-        Add(map, "receiptDate", "Дата", "ДатаРасчета", "Дата расчета", "Дата и время расчета", "DateTime", "ReceiptDate", "Date");
+        Add(map, "receiptDate", "Дата", "Дата/время", "Дата время", "Дата и время", "ДатаРасчета", "Дата расчета", "Дата и время расчета", "DateTime", "ReceiptDate", "Date");
         Add(map, "operationType", "Тип", "ТипОперации", "Тип операции", "ПризнакРасчета", "Признак расчета", "Operation", "OperationType");
-        Add(map, "total", "Сумма", "СуммаРасчета", "Сумма расчета", "Итог", "Sum", "Total");
+        Add(map, "total", "Сумма", "СуммаРасчета", "Сумма расчета", "Итог", "Итого", "Sum", "Total");
         Add(map, "cash", "Наличными", "Наличные", "Cash", "CashSum");
         Add(map, "electronic", "Безналичными", "Безнал", "Электронными", "Electronic", "ElectronicSum");
         Add(map, "vat", "НДС", "СуммаНДС", "Сумма НДС", "VAT", "Vat", "VatSum");
-        Add(map, "taxSystem", "СНО", "СистемаНалогообложения", "Система налогообложения", "TaxSystem", "TaxationSystem");
+        Add(map, "taxSystem", "СНО", "СистемаНалогообложения", "Система налогообложения", "Тип налогообложения", "TaxSystem", "TaxationSystem");
         Add(map, "confidence", "Уверенность", "Достоверность", "Confidence", "Score", "Probability");
         Add(map, "recordNumber", "Номер", "№", "RecordNumber", "Row", "Index");
         Add(map, "sourceFileName", "Файл", "ИмяФайла", "SourceFile", "FileName");

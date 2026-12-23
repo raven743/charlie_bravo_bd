@@ -59,7 +59,13 @@ public class ImportPackage
     public string StatusText => DisplayText.PackageStatus(Status);
 
     [NotMapped]
-    public string FormatText => Format == FileFormat.Csv ? "CSV" : "XML";
+    public string FormatText => Format switch
+    {
+        FileFormat.Csv => "CSV",
+        FileFormat.Xml => "XML",
+        FileFormat.Xlsx => "XLSX",
+        _ => Format.ToString()
+    };
 
     [NotMapped]
     public string SizeText => FileSizeBytes < 1024

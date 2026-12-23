@@ -2,11 +2,13 @@ using System.Globalization;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Spreadsheet;
 using FiscalImport.Core.Models;
 
 namespace FiscalImport.Core.Import;
 
-/// <summary>Разбор файлов выгрузки чеков в форматах CSV и XML.</summary>
+/// <summary>Разбор файлов выгрузки чеков в форматах CSV, XML и XLSX.</summary>
 public static class ReceiptFileParser
 {
     private static readonly string[] ReceiptElementNames =
@@ -21,7 +23,12 @@ public static class ReceiptFileParser
 
     public static ParsedFile Parse(string path, FileFormat format)
     {
-        return format == FileFormat.Csv ? ParseCsv(path) : ParseXml(path);
+        return format switch
+        {
+            FileFormat.Csv => ParseCsv(path),
+            FileFormat.Xlsx => ParseXlsx(path),
+            _ => ParseXml(path)
+        };
     }
 
     private static ParsedFile ParseCsv(string path)
@@ -57,6 +64,12 @@ public static class ReceiptFileParser
         for (var rowIndex = 1; rowIndex < rows.Count; rowIndex++)
         {
             var values = rows[rowIndex];
+            if (values.Count > 0 && IsTotalsRow(values[0]))
+            {
+                // Итоговая строка выгрузки ОФД («Итого:; ...») не является чеком.
+                continue;
+            }
+
             var fields = new List<RawField>();
 
             for (var column = 0; column < header.Count; column++)
@@ -89,6 +102,224 @@ public static class ReceiptFileParser
         }
 
         return parsed;
+    }
+
+    private static ParsedFile ParseXlsx(string path)
+    {
+        using var document = SpreadsheetDocument.Open(path, false);
+
+        var workbookPart = document.WorkbookPart
+            ?? throw new FormatException("XLSX: не найдена книга.");
+        var workbook = workbookPart.Workbook
+            ?? throw new FormatException("XLSX: не найдено содержимое книги.");
+        var sheet = workbook.Descendants<Sheet>().FirstOrDefault()
+            ?? throw new FormatException("XLSX: в книге нет листов.");
+        var relationId = sheet.Id?.Value
+            ?? throw new FormatException("XLSX: лист не содержит ссылки на данные.");
+
+        if (workbookPart.GetPartById(relationId) is not WorksheetPart worksheetPart)
+        {
+            throw new FormatException("XLSX: лист пуст.");
+        }
+
+        var worksheet = worksheetPart.Worksheet
+            ?? throw new FormatException("XLSX: лист пуст.");
+        var sheetData = worksheet.GetFirstChild<SheetData>()
+            ?? throw new FormatException("XLSX: лист пуст.");
+
+        var sharedStrings = workbookPart.SharedStringTablePart?.SharedStringTable?
+            .Elements<SharedStringItem>()
+            .Select(GetSharedStringText)
+            .ToList() ?? new List<string>();
+        var stylesheet = workbookPart.WorkbookStylesPart?.Stylesheet;
+
+        // Оставляем только строки, в которых есть хотя бы одно непустое значение.
+        var rows = new List<(int Line, Dictionary<int, string> Cells)>();
+        var rowCounter = 0;
+        foreach (var row in sheetData.Elements<Row>())
+        {
+            rowCounter++;
+            var lineNumber = row.RowIndex?.Value is uint rowIndex && rowIndex > 0 ? (int)rowIndex : rowCounter;
+            var cells = new Dictionary<int, string>();
+            foreach (var cell in row.Elements<Cell>())
+            {
+                var index = ColumnIndex(cell.CellReference?.Value);
+                if (index > 0)
+                {
+                    cells[index] = CellText(cell, sharedStrings, stylesheet).Trim();
+                }
+            }
+
+            if (cells.Values.Any(v => !string.IsNullOrWhiteSpace(v)))
+            {
+                rows.Add((lineNumber, cells));
+            }
+        }
+
+        if (rows.Count == 0)
+        {
+            throw new FormatException("XLSX: не найдена строка заголовков.");
+        }
+
+        var headerCells = rows[0].Cells;
+        if (headerCells.Count == 0)
+        {
+            throw new FormatException("XLSX: не найдена строка заголовков.");
+        }
+
+        var parsed = new ParsedFile
+        {
+            Format = FileFormat.Xlsx,
+            SourceName = "XLSX-файл"
+        };
+
+        var firstColumn = headerCells.Keys.Min();
+        foreach (var (line, cells) in rows.Skip(1))
+        {
+            if (cells.TryGetValue(firstColumn, out var firstCell) && IsTotalsRow(firstCell))
+            {
+                // Итоговая строка выгрузки ОФД («Итого:; ...») не является чеком.
+                continue;
+            }
+
+            var fields = new List<RawField>();
+            foreach (var column in headerCells.Keys.OrderBy(k => k))
+            {
+                var name = headerCells[column];
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    continue;
+                }
+
+                var value = cells.TryGetValue(column, out var cellValue) ? cellValue : string.Empty;
+                fields.Add(new RawField(name, value));
+            }
+
+            if (fields.All(f => string.IsNullOrWhiteSpace(f.Value)))
+            {
+                continue;
+            }
+
+            parsed.Rows.Add(new ParsedRow
+            {
+                SourceLine = line,
+                Fields = fields
+            });
+        }
+
+        if (parsed.Rows.Count == 0)
+        {
+            throw new FormatException("В файле нет ни одной записи.");
+        }
+
+        return parsed;
+    }
+
+    private static string GetSharedStringText(SharedStringItem item)
+    {
+        if (item.Text is not null)
+        {
+            return item.Text.Text ?? string.Empty;
+        }
+
+        return string.Concat(item.Elements<Run>().Select(run => run.Text?.Text ?? string.Empty));
+    }
+
+    private static string CellText(Cell cell, IReadOnlyList<string> sharedStrings, Stylesheet? stylesheet)
+    {
+        var value = cell.CellValue?.InnerText ?? string.Empty;
+
+        if (cell.DataType is not null)
+        {
+            if (cell.DataType.Value == CellValues.SharedString)
+            {
+                return int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var i)
+                       && i >= 0 && i < sharedStrings.Count
+                    ? sharedStrings[i]
+                    : string.Empty;
+            }
+
+            if (cell.DataType.Value == CellValues.InlineString)
+            {
+                return cell.InlineString?.Text?.Text ?? value;
+            }
+
+            if (cell.DataType.Value == CellValues.Boolean)
+            {
+                return value == "1" ? "TRUE" : "FALSE";
+            }
+
+            return value;
+        }
+
+        if (cell.StyleIndex is not null
+            && IsDateFormat(stylesheet, cell.StyleIndex.Value)
+            && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var oaDate)
+            && oaDate is > 0 and < 2958466)
+        {
+            return DateTime.FromOADate(oaDate).ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.InvariantCulture);
+        }
+
+        return value;
+    }
+
+    private static bool IsDateFormat(Stylesheet? stylesheet, uint styleIndex)
+    {
+        var cellFormats = stylesheet?.CellFormats;
+        if (cellFormats is null || styleIndex >= cellFormats.Count?.Value)
+        {
+            return false;
+        }
+
+        if (cellFormats.ElementAt((int)styleIndex) is not CellFormat cellFormat || cellFormat.NumberFormatId is null)
+        {
+            return false;
+        }
+
+        var numFmtId = cellFormat.NumberFormatId.Value;
+        if ((numFmtId >= 14 && numFmtId <= 22) || (numFmtId >= 45 && numFmtId <= 47))
+        {
+            return true;
+        }
+
+        var numberingFormat = stylesheet?.NumberingFormats?
+            .Elements<NumberingFormat>()
+            .FirstOrDefault(nf => nf.NumberFormatId?.Value == numFmtId);
+        var code = numberingFormat?.FormatCode?.Value;
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            return false;
+        }
+
+        var lower = code.ToLowerInvariant();
+        return lower.Contains('y') || lower.Contains('d') || lower.Contains('h');
+    }
+
+    private static int ColumnIndex(string? reference)
+    {
+        if (string.IsNullOrEmpty(reference))
+        {
+            return 0;
+        }
+
+        var index = 0;
+        foreach (var ch in reference)
+        {
+            if (ch is >= 'A' and <= 'Z')
+            {
+                index = index * 26 + (ch - 'A' + 1);
+            }
+            else if (ch is >= 'a' and <= 'z')
+            {
+                index = index * 26 + (ch - 'a' + 1);
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        return index;
     }
 
     private static ParsedFile ParseXml(string path)
@@ -215,6 +446,12 @@ public static class ReceiptFileParser
     private static DateTime? ParseDate(string? text)
     {
         return ReceiptMapper.TryParseDate(text, out var value) ? value : null;
+    }
+
+    private static bool IsTotalsRow(string? firstValue)
+    {
+        var text = (firstValue ?? string.Empty).Trim().TrimStart('\uFEFF').Trim();
+        return text.StartsWith("Итого", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Чтение файла: UTF-8/UTF-16 по BOM, иначе UTF-8, при ошибке — Windows-1251.</summary>

@@ -77,6 +77,10 @@ public static class FileValidator
         {
             ValidateCsv(bytes, profile, run, issues);
         }
+        else if (format == FileFormat.Xlsx)
+        {
+            ValidateXlsx(bytes, profile, run, issues);
+        }
         else
         {
             ValidateXml(bytes, profile, run, issues);
@@ -97,11 +101,12 @@ public static class FileValidator
 
         var parse = CsvFileReader.Parse(text);
         var delimiterText = DescribeDelimiter(parse.Delimiter);
+        var structurePrefix = $"Кодировка: {encodingName} · разделитель «{delimiterText}»";
 
         if (!parse.Success)
         {
             run.StructureValid = false;
-            run.StructureSummary = $"Кодировка: {encodingName} · разделитель «{delimiterText}» · структура не распознана";
+            run.StructureSummary = structurePrefix + " · структура не распознана";
             issues.Error(
                 IssueScope.Structure,
                 "CSV_INVALID",
@@ -110,15 +115,45 @@ public static class FileValidator
             return;
         }
 
-        if (parse.Rows.Count == 0)
+        ValidateTableRows(parse.Rows, profile, run, issues, structurePrefix, "CSV");
+    }
+
+    private static void ValidateXlsx(byte[] bytes, ValidationProfile profile, ValidationRun run, IssueCollector issues)
+    {
+        var parse = XlsxFileReader.Parse(bytes);
+        if (!parse.Success)
         {
             run.StructureValid = false;
-            run.StructureSummary = $"Кодировка: {encodingName} · разделитель «{delimiterText}» · заголовок не найден";
-            issues.Error(IssueScope.Structure, "CSV_HEADER_MISSING", "Не найдена строка заголовков CSV.");
+            run.StructureSummary = "XLSX · структура не распознана";
+            issues.Error(
+                IssueScope.Structure,
+                "XLSX_INVALID",
+                parse.ErrorMessage ?? "Не удалось прочитать XLSX.");
             return;
         }
 
-        var headerRow = parse.Rows[0];
+        var sheetText = string.IsNullOrWhiteSpace(parse.SheetName) ? "первый лист" : $"лист «{parse.SheetName}»";
+        ValidateTableRows(parse.Rows, profile, run, issues, $"XLSX · {sheetText}", "XLSX");
+    }
+
+    /// <summary>Общая проверка табличных данных (CSV и XLSX): заголовки, обязательные поля, записи.</summary>
+    private static void ValidateTableRows(
+        List<CsvRawRow> rows,
+        ValidationProfile profile,
+        ValidationRun run,
+        IssueCollector issues,
+        string structurePrefix,
+        string errorCodePrefix)
+    {
+        if (rows.Count == 0)
+        {
+            run.StructureValid = false;
+            run.StructureSummary = structurePrefix + " · заголовок не найден";
+            issues.Error(IssueScope.Structure, errorCodePrefix + "_HEADER_MISSING", "Не найдена строка заголовков файла.");
+            return;
+        }
+
+        var headerRow = rows[0];
         var headerLine = headerRow.LineNumber;
         var header = headerRow.Values
             .Select(v => v.Trim().TrimStart('\uFEFF').Trim())
@@ -127,8 +162,8 @@ public static class FileValidator
         if (header.All(string.IsNullOrWhiteSpace))
         {
             run.StructureValid = false;
-            run.StructureSummary = $"Кодировка: {encodingName} · разделитель «{delimiterText}» · заголовок не найден";
-            issues.Error(IssueScope.Structure, "CSV_HEADER_MISSING", "Не найдена строка заголовков CSV.", lineNumber: headerLine);
+            run.StructureSummary = structurePrefix + " · заголовок не найден";
+            issues.Error(IssueScope.Structure, errorCodePrefix + "_HEADER_MISSING", "Не найдена строка заголовков файла.", lineNumber: headerLine);
             return;
         }
 
@@ -212,8 +247,14 @@ public static class FileValidator
         }
 
         var recordNumber = 0;
-        foreach (var row in parse.Rows.Skip(1))
+        foreach (var row in rows.Skip(1))
         {
+            // Итоговая строка выгрузки ОФД («Итого:; ...») не является записью.
+            if (row.Values.Count > 0 && row.Values[0].Trim().StartsWith("Итого", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             recordNumber++;
             var errorsBefore = issues.Errors;
             var warningsBefore = issues.Warnings;
@@ -237,15 +278,14 @@ public static class FileValidator
         }
 
         run.TotalRecords = recordNumber;
-        run.StructureSummary =
-            $"Кодировка: {encodingName} · разделитель «{delimiterText}» · колонок: {header.Count} · записей: {recordNumber}";
+        run.StructureSummary = $"{structurePrefix} · колонок: {header.Count} · записей: {recordNumber}";
 
         if (recordNumber == 0)
         {
             run.StructureValid = false;
             issues.Error(
                 IssueScope.Structure,
-                "CSV_NO_RECORDS",
+                errorCodePrefix + "_NO_RECORDS",
                 "В файле нет ни одной записи данных.",
                 lineNumber: headerLine);
         }

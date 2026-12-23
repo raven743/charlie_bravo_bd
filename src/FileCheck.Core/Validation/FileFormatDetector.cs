@@ -23,10 +23,22 @@ public static class FileFormatDetector
             return FileFormat.Csv;
         }
 
+        if (extension is ".xlsx" or ".xlsm")
+        {
+            return FileFormat.Xlsx;
+        }
+
         var bytes = File.ReadAllBytes(path);
         if (bytes.Length == 0)
         {
             return FileFormat.Csv;
+        }
+
+        // Сигнатура ZIP-контейнера Office Open XML.
+        if (bytes.Length >= 4 && bytes[0] == (byte)'P' && bytes[1] == (byte)'K'
+            && bytes[2] is 3 or 5 or 7 && bytes[3] is 4 or 6 or 8)
+        {
+            return FileFormat.Xlsx;
         }
 
         var (text, _, _) = TextFileDecoder.Decode(bytes);

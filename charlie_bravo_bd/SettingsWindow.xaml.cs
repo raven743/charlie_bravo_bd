@@ -87,7 +87,7 @@ namespace charlie_bravo_bd.Results
         {
             ReceiptId = receiptId,
             BatchId = batchId,
-            FiscalDocumentNumber = receipt.FiscalDocumentNumber ?? string.Empty,
+            FiscalDocumentNumber = receipt.FiscalDocumentNumber.ToString(CultureInfo.InvariantCulture),
             ReceiptDateTime = receipt.SettlementDate,
             TotalAmount = receipt.TotalSum,
             VatAmount = receipt.VatSum,

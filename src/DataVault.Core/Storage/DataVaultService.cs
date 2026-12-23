@@ -162,11 +162,15 @@ public sealed class DataVaultService
         var sortOrder = 0;
         var outcomes = new List<(RecognitionDraft Draft, int Number, RecordValidationOutcome Outcome)>();
 
+        var effectivePolicy = input.RequireInn == false && _policy.RequireInn
+            ? _policy.WithRequireInn(false)
+            : _policy;
+
         for (var index = 0; index < input.Records.Count; index++)
         {
             var draft = input.Records[index] ?? new RecognitionDraft();
             var number = draft.RecordNumber > 0 ? draft.RecordNumber : index + 1;
-            outcomes.Add((draft, number, RecognizedRecordValidator.Validate(draft, number, _policy)));
+            outcomes.Add((draft, number, RecognizedRecordValidator.Validate(draft, number, effectivePolicy)));
         }
 
         var existingKeys = LoadExistingKeys(db, outcomes);

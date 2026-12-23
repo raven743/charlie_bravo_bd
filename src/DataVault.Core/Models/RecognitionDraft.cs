@@ -95,6 +95,12 @@ public sealed class RecognitionBatchInput
     /// <summary>SHA-256 исходного файла (необязательно).</summary>
     public string? SourceHash { get; set; }
 
+    /// <summary>
+    /// Требовать ИНН пользователя для записей этого источника. <c>null</c> — по политике приёма;
+    /// <c>false</c> — источник не содержит ИНН пользователя (например, выгрузка ОФД).
+    /// </summary>
+    public bool? RequireInn { get; set; }
+
     /// <summary>Записи результата распознавания.</summary>
     public List<RecognitionDraft> Records { get; set; } = new();
 }

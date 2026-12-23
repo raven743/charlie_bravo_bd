@@ -11,7 +11,13 @@ public static class DisplayText
     /// <summary>Фиксированная культура отображения компонента (ru-RU).</summary>
     public static CultureInfo Culture { get; } = CultureInfo.GetCultureInfo("ru-RU");
 
-    public static string Format(FileFormat format) => format == FileFormat.Csv ? "CSV" : "XML";
+    public static string Format(FileFormat format) => format switch
+    {
+        FileFormat.Csv => "CSV",
+        FileFormat.Xml => "XML",
+        FileFormat.Xlsx => "XLSX",
+        _ => format.ToString()
+    };
 
     public static string DataType(FieldDataType dataType) => dataType switch
     {

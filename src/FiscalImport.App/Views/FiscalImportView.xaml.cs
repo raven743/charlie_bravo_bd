@@ -80,19 +80,4 @@ public partial class FiscalImportView : UserControl
             _viewModel.OpenRequisitesCommand.Execute(null);
         }
     }
-
-    private void View_DragOver(object sender, DragEventArgs e)
-    {
-        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
-        e.Handled = true;
-    }
-
-    private async void View_Drop(object sender, DragEventArgs e)
-    {
-        if (e.Data.GetData(DataFormats.FileDrop) is string[] files && files.Length > 0)
-        {
-            e.Handled = true;
-            await _viewModel.ImportFilesAsync(files);
-        }
-    }
 }

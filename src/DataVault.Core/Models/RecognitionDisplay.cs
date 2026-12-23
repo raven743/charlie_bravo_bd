@@ -15,6 +15,7 @@ public static class RecognitionDisplay
     {
         RecognitionSourceFormat.Json => "JSON",
         RecognitionSourceFormat.Csv => "CSV",
+        RecognitionSourceFormat.Xlsx => "XLSX",
         RecognitionSourceFormat.Manual => "Ручной ввод",
         RecognitionSourceFormat.Demo => "Демо",
         _ => format.ToString()

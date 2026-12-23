@@ -68,9 +68,18 @@ internal static class RecognizedRecordValidator
         }
 
         var fiscalSign = Required(draft.FiscalSign, "ФПД", "фискальный признак (ФПД)", issues);
-        if (fiscalSign is not null && !IsDigits(fiscalSign, 10, 10))
+        if (fiscalSign is not null)
         {
-            AddError(issues, "FIELD_TYPE", "ФПД", fiscalSign, "ФПД должен состоять ровно из 10 цифр.");
+            // В выгрузках ОФД ФП может быть числом без ведущих нулей — дополняем до 10 цифр.
+            if (fiscalSign.Length is > 0 and < 10 && fiscalSign.All(ch => ch is >= '0' and <= '9'))
+            {
+                fiscalSign = fiscalSign.PadLeft(10, '0');
+            }
+
+            if (!IsDigits(fiscalSign, 10, 10))
+            {
+                AddError(issues, "FIELD_TYPE", "ФПД", fiscalSign, "ФПД должен состоять ровно из 10 цифр.");
+            }
         }
 
         var fiscalDriveNumber = Required(draft.FiscalDriveNumber, "ФН", "номер фискального накопителя (ФН)", issues);
@@ -234,8 +243,8 @@ internal static class RecognizedRecordValidator
             DocumentNumber = documentNumber!.Value,
             FiscalSign = fiscalSign!,
             FiscalDriveNumber = fiscalDriveNumber!,
-            KktRegNumber = kkt!,
-            Inn = inn!,
+            KktRegNumber = kkt ?? string.Empty,
+            Inn = inn ?? string.Empty,
             BuyerName = buyerName,
             ReceiptDate = receiptDate!.Value,
             OperationType = operation!,

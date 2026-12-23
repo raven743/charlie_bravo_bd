@@ -592,9 +592,12 @@ public sealed class FileCheckViewModel : ObservableObject
         }
 
         var initialDirectory = Directory.Exists(_samplesDirectory) ? _samplesDirectory : null;
-        var filter = profile.Format == FileFormat.Csv
-            ? "CSV (*.csv;*.txt)|*.csv;*.txt|Все файлы (*.*)|*.*"
-            : "XML (*.xml)|*.xml|Все файлы (*.*)|*.*";
+        var filter = profile.Format switch
+        {
+            FileFormat.Csv => "CSV (*.csv;*.txt)|*.csv;*.txt|Все файлы (*.*)|*.*",
+            FileFormat.Xlsx => "Excel (*.xlsx)|*.xlsx|Все файлы (*.*)|*.*",
+            _ => "XML (*.xml)|*.xml|Все файлы (*.*)|*.*"
+        };
 
         var files = _dialogs.OpenFiles(
             $"Проверка файла — профиль «{profile.Name}»",
@@ -683,6 +686,112 @@ public sealed class FileCheckViewModel : ObservableObject
         {
             IsBusy = false;
         }
+    }
+
+    /// <summary>
+    /// Автоматическая проверка файлов без диалогов (вызывается хостом после импорта
+    /// на вкладке «Импорт и обработка»). Профиль выбирается по формату файла:
+    /// для выгрузки ОФД используется соответствующий встроенный профиль ОФД.
+    /// </summary>
+    public async Task<IReadOnlyList<ValidationResult>> CheckFilesSilentlyAsync(IEnumerable<string> paths)
+    {
+        var results = new List<ValidationResult>();
+        if (IsBusy)
+        {
+            return results;
+        }
+
+        var files = paths
+            .Where(p => !string.IsNullOrWhiteSpace(p) && File.Exists(p))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (files.Count == 0)
+        {
+            return results;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var profiles = _profileService.GetProfiles();
+
+            foreach (var file in files)
+            {
+                StatusMessage = $"Проверка «{Path.GetFileName(file)}»…";
+                var profile = ResolveProfileForFile(file, profiles);
+                if (profile is null)
+                {
+                    results.Add(ValidationResult.Failed(
+                        Path.GetFileName(file),
+                        "Не найден профиль проверки для формата файла."));
+                    continue;
+                }
+
+                results.Add(await _validationService.CheckFileAsync(file, profile.Id));
+            }
+
+            LoadProfiles();
+            LoadRuns();
+
+            var lastCompleted = results.LastOrDefault(r => r.Completed);
+            if (lastCompleted is not null)
+            {
+                SelectedRun = Runs.FirstOrDefault(r => r.Id == lastCompleted.RunId) ?? SelectedRun;
+            }
+
+            var passed = results.Count(r => r.Completed && r.Status == RunStatus.Passed);
+            var warnings = results.Count(r => r.Completed && r.Status == RunStatus.PassedWithWarnings);
+            var failed = results.Count(r => !r.Completed || r.Status == RunStatus.Failed);
+            StatusMessage =
+                $"Проверено файлов: {files.Count} · пройдено: {passed} · с замечаниями: {warnings} · не пройдено: {failed}";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = "Ошибка проверки: " + ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        return results;
+    }
+
+    private static ValidationProfile? ResolveProfileForFile(string file, IReadOnlyList<ValidationProfile> profiles)
+    {
+        FileFormat format;
+        try
+        {
+            format = FileFormatDetector.Detect(file);
+        }
+        catch
+        {
+            return null;
+        }
+
+        if (OfdExportDetector.IsOfdExport(file))
+        {
+            var ofdName = format switch
+            {
+                FileFormat.Csv => BuiltInProfiles.OfdCsvProfileName,
+                FileFormat.Xlsx => BuiltInProfiles.OfdXlsxProfileName,
+                _ => null
+            };
+
+            if (ofdName is not null)
+            {
+                var ofdProfile = profiles.FirstOrDefault(p =>
+                    p.Format == format && p.Name.Equals(ofdName, StringComparison.OrdinalIgnoreCase));
+                if (ofdProfile is not null)
+                {
+                    return ofdProfile;
+                }
+            }
+        }
+
+        return profiles.FirstOrDefault(p => p.Format == format && p.IsBuiltIn)
+               ?? profiles.FirstOrDefault(p => p.Format == format);
     }
 
     private async Task AddDemoAsync()

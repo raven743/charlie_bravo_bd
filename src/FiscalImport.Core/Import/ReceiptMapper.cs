@@ -22,12 +22,12 @@ public static class ReceiptMapper
         },
         ["FiscalSign"] = new[]
         {
-            "ФПД", "Фискальный признак", "Фискальный признак документа",
-            "FiscalSign", "FiscalSignDocument", "FPD"
+            "ФПД", "ФП", "Фискальный признак", "Фискальный признак документа",
+            "FiscalSign", "FiscalSignDocument", "FPD", "FP"
         },
         ["FiscalDriveNumber"] = new[]
         {
-            "ФН", "НомерФН", "Номер фискального накопителя", "Заводской номер ФН",
+            "ФН", "Номер ФН", "НомерФН", "Номер фискального накопителя", "Заводской номер ФН",
             "FiscalDriveNumber", "FiscalDrive", "FN"
         },
         ["RegistrationNumber"] = new[]
@@ -47,7 +47,8 @@ public static class ReceiptMapper
         },
         ["SettlementDate"] = new[]
         {
-            "Дата", "Дата расчёта", "Дата расчета", "Дата и время расчёта", "ДатаВремяРасчета",
+            "Дата", "Дата/время", "Дата время", "Дата и время", "Дата расчёта", "Дата расчета",
+            "Дата и время расчёта", "ДатаВремяРасчета",
             "SettlementDate", "DateTime", "Date", "ReceiptDate"
         },
         ["OperationType"] = new[]
@@ -57,7 +58,7 @@ public static class ReceiptMapper
         },
         ["TotalSum"] = new[]
         {
-            "Сумма", "Сумма расчёта", "Сумма расчета", "Сумма документа", "Итог",
+            "Сумма", "Сумма расчёта", "Сумма расчета", "Сумма документа", "Итог", "Итого",
             "TotalSum", "Total", "Sum"
         },
         ["CashSum"] = new[]
@@ -77,7 +78,7 @@ public static class ReceiptMapper
         },
         ["TaxationSystem"] = new[]
         {
-            "СНО", "Система налогообложения",
+            "СНО", "Система налогообложения", "Тип налогообложения",
             "TaxationSystem", "TaxSystem"
         }
     };
@@ -161,7 +162,7 @@ public static class ReceiptMapper
 
         var warnings = new List<string>();
 
-        var fiscalSign = Get(lookup, "FiscalSign").Trim();
+        var fiscalSign = NormalizeFiscalSign(Get(lookup, "FiscalSign").Trim());
         if (fiscalSign.Length == 0)
         {
             warnings.Add("не указан ФПД");
@@ -194,7 +195,11 @@ public static class ReceiptMapper
         var inn = Get(lookup, "TaxpayerInn").Trim();
         if (inn.Length == 0)
         {
-            warnings.Add("не указан ИНН");
+            // В выгрузках ОФД колонка ИНН пользователя отсутствует: это не замечание строки.
+            if (HasAnyAlias(lookup, "TaxpayerInn"))
+            {
+                warnings.Add("не указан ИНН");
+            }
         }
         else if (!IsDigits(inn, 10, 12) || (inn.Length != 10 && inn.Length != 12))
         {
@@ -435,6 +440,30 @@ public static class ReceiptMapper
         }
 
         return string.Empty;
+    }
+
+    /// <summary>
+    /// В выгрузках ОФД фискальный признак может быть сохранён числом без ведущих нулей
+    /// (например, «498758701» вместо «0498758701»). Дополняем его слева нулями до 10 цифр.
+    /// </summary>
+    private static string NormalizeFiscalSign(string value)
+    {
+        if (value.Length is > 0 and < 10 && value.All(ch => ch is >= '0' and <= '9'))
+        {
+            return value.PadLeft(10, '0');
+        }
+
+        return value;
+    }
+
+    private static bool HasAnyAlias(Dictionary<string, string> lookup, string canonical)
+    {
+        if (!AliasTable.TryGetValue(canonical, out var aliases))
+        {
+            return false;
+        }
+
+        return aliases.Any(alias => lookup.ContainsKey(Normalize(alias)));
     }
 
     private static string? ResolveCanonical(string fieldName)

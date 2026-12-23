@@ -38,4 +38,21 @@ public sealed class RecordAcceptancePolicy
 
     /// <summary>Политика по умолчанию для продукта.</summary>
     public static RecordAcceptancePolicy Default { get; } = new();
+
+    /// <summary>Копия политики с другим значением <see cref="RequireInn"/>.</summary>
+    public RecordAcceptancePolicy WithRequireInn(bool requireInn)
+    {
+        return new RecordAcceptancePolicy
+        {
+            MinimumConfidence = MinimumConfidence,
+            RejectLowConfidence = RejectLowConfidence,
+            RequireInn = requireInn,
+            RequireKkt = RequireKkt,
+            RequireBuyerName = RequireBuyerName,
+            MinimumTotal = MinimumTotal,
+            MaximumTotal = MaximumTotal,
+            MaxRawPayloadLength = MaxRawPayloadLength,
+            MaxExtraJsonLength = MaxExtraJsonLength
+        };
+    }
 }

@@ -7,14 +7,10 @@
              Foreground="#0F172A"
              FontFamily="Segoe UI"
              UseLayoutRounding="True"
-             SnapsToDevicePixels="True"
-             AllowDrop="True"
-             DragOver="View_DragOver"
-             Drop="View_Drop">
+             SnapsToDevicePixels="True">
 
     <UserControl.InputBindings>
         <KeyBinding Key="F5" Command="{Binding RefreshCommand}"/>
-        <KeyBinding Key="O" Modifiers="Control" Command="{Binding ImportCommand}"/>
     </UserControl.InputBindings>
 
     <UserControl.Resources>
@@ -115,15 +111,6 @@
             </StackPanel>
 
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Style="{StaticResource PrimaryButton}" Command="{Binding ImportCommand}"
-                        ToolTip="Выбрать JSON/CSV с результатами распознавания и сохранить корректные записи (Ctrl+O). Файлы также можно перетащить в окно.">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center"/>
-                        <TextBlock Text="Импорт результатов" Margin="8,0,0,0"/>
-                    </StackPanel>
-                </Button>
-                <Button Style="{StaticResource SecondaryButton}" Command="{Binding AddDemoCommand}" Content="Демо-данные"
-                        Margin="8,0,0,0" ToolTip="Сформировать и сохранить демонстрационный пакет распознавания (3 корректные записи, 1 с низкой уверенностью, 1 с ошибкой)"/>
                 <Button Style="{StaticResource SecondaryButton}" Command="{Binding RefreshCommand}" Content="Обновить"
                         Margin="8,0,0,0" ToolTip="Перечитать данные из БД (F5)"/>
             </StackPanel>
@@ -232,8 +219,6 @@
                                         <TextBlock Style="{StaticResource EmptyIcon}" Text="&#xE8A5;"/>
                                         <TextBlock Style="{StaticResource EmptyTitle}" Text="{Binding RecordsEmptyTitle}"/>
                                         <TextBlock Style="{StaticResource EmptyHint}" Text="{Binding RecordsEmptyHint}"/>
-                                        <Button Style="{StaticResource PrimaryButton}" Content="Импорт результатов"
-                                                Command="{Binding ImportCommand}" HorizontalAlignment="Center" Margin="0,14,0,0"/>
                                     </StackPanel>
                                 </Border>
                             </Grid>
@@ -437,9 +422,7 @@
                                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="20">
                                         <TextBlock Style="{StaticResource EmptyIcon}" Text="&#xE81C;"/>
                                         <TextBlock Style="{StaticResource EmptyTitle}" Text="Пакетов пока нет"/>
-                                        <TextBlock Style="{StaticResource EmptyHint}" Text="Импортируйте JSON/CSV с результатами распознавания — каждый импорт попадёт сюда вместе с причинами отклонения записей."/>
-                                        <Button Style="{StaticResource PrimaryButton}" Content="Импорт результатов"
-                                                Command="{Binding ImportCommand}" HorizontalAlignment="Center" Margin="0,14,0,0"/>
+                                        <TextBlock Style="{StaticResource EmptyHint}" Text="Пакеты появятся автоматически после импорта файлов на вкладке «Импорт и обработка»."/>
                                     </StackPanel>
                                 </Border>
                             </Grid>

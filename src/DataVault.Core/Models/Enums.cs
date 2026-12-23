@@ -9,6 +9,9 @@ public enum RecognitionSourceFormat
     /// <summary>CSV-файл с результатами распознавания.</summary>
     Csv,
 
+    /// <summary>Книга Excel (XLSX) с выгрузкой чеков.</summary>
+    Xlsx,
+
     /// <summary>Данные переданы программно (интеграция с модулем распознавания).</summary>
     Manual,
 
